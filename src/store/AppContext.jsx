@@ -34,6 +34,7 @@ function mapTask(t, notes) {
     id: t.id,
     code: t.code,
     project: t.project,
+    projectId: t.project_id ?? undefined, // null/undefined until projects.sql has run
     title: t.title,
     detail: t.detail || "",
     assigneeId: t.assignee_id,
@@ -44,6 +45,22 @@ function mapTask(t, notes) {
     notes: (notes || []).map(mapNote),
     createdAt: toMillis(t.created_at),
   };
+}
+
+function mapProject(p) {
+  return {
+    id: p.id,
+    title: p.title,
+    description: p.description || "",
+    status: p.status,
+    deadline: p.deadline,
+    pmId: p.pm_id,
+    createdAt: toMillis(p.created_at),
+  };
+}
+
+function mapProjectMember(m) {
+  return { projectId: m.project_id, userId: m.user_id, createdAt: toMillis(m.created_at) };
 }
 
 function mapAnnouncement(a) {
@@ -127,6 +144,8 @@ function mapApproval(a) {
 
 const DEFAULT_BRANDING = { logoUrl: PEACE_LOGO_DATA_URI, themeMode: "dark", themeAccent: "cobalt", forceTheme: false, eventName: "" };
 
+const SELECTED_PROJECT_KEY = "peace-selected-project"; // per-device project picker stays local
+
 const AppContext = createContext(null);
 export const useApp = () => useContext(AppContext);
 
@@ -144,6 +163,11 @@ export function AppProvider({ children }) {
   const [pendingApprovals, setPendingApprovals] = useState([]); // admin-only list
   const [leaveRequests, setLeaveRequests] = useState([]);
   const [xpEvents, setXpEvents] = useState([]);
+  const [projects, setProjects] = useState([]);
+  const [projectMembers, setProjectMembers] = useState([]);
+  const [selectedProjectId, setSelectedProjectIdState] = useState(() => {
+    try { return localStorage.getItem(SELECTED_PROJECT_KEY) || null; } catch { return null; }
+  });
   const [mascot, setMascot] = useState({ mood: "idle", message: "", key: 0 }); // Clappy's mood + speech bubble
   const [loading, setLoading] = useState(true);
   const [toasts, setToasts] = useState([]); // lower-third notifications
@@ -166,9 +190,18 @@ export function AppProvider({ children }) {
   const currentUserRef = useRef(null);
   currentUserRef.current = currentUser;
 
+  // Project picker: persisted per device; null = no project selected yet.
+  const setSelectedProjectId = (id) => {
+    setSelectedProjectIdState(id || null);
+    try {
+      if (id) localStorage.setItem(SELECTED_PROJECT_KEY, id);
+      else localStorage.removeItem(SELECTED_PROJECT_KEY);
+    } catch {}
+  };
+
   /* ------------------------- data loading ------------------------- */
   const loadAll = async (userId) => {
-    const [pRes, tRes, nRes, aRes, sRes, rRes, rdRes, bRes, lRes, xRes] = await Promise.all([
+    const [pRes, tRes, nRes, aRes, sRes, rRes, rdRes, bRes, lRes, xRes, pjRes, pmRes] = await Promise.all([
       supabase.from("profiles").select("*").order("name"),
       supabase.from("tasks").select("*").order("created_at", { ascending: false }),
       supabase.from("task_notes").select("*").order("created_at", { ascending: true }),
@@ -183,6 +216,14 @@ export function AppProvider({ children }) {
         .then((r) => { if (r.error) console.error("loadLeave failed (run leave-requests.sql?):", r.error.message); return r; }),
       supabase.from("xp_events").select("*").order("created_at", { ascending: false })
         .then((r) => { if (r.error) console.error("loadXp failed (run gamification.sql?):", r.error.message); return r; }),
+      // Projects load AFTER the SQL is run by the user — until then the
+      // tables don't exist (PostgREST PGRST205 / 404) and these resolve to
+      // empty arrays instead of throwing, so the rest of the app keeps
+      // working exactly as before.
+      supabase.from("projects").select("*").order("created_at", { ascending: false })
+        .then((r) => { if (r.error) console.error("loadProjects failed (run projects.sql?):", r.error.message); return r; }),
+      supabase.from("project_members").select("*").order("created_at", { ascending: true })
+        .then((r) => { if (r.error) console.error("loadProjectMembers failed (run projects.sql?):", r.error.message); return r; }),
     ]);
     if (pRes.data) setUsers(pRes.data.map(mapProfile));
     if (tRes.data) {
@@ -199,6 +240,8 @@ export function AppProvider({ children }) {
     if (bRes.data) setBranding(mapBranding(bRes.data));
     if (lRes.data) setLeaveRequests(lRes.data.map(mapLeave));
     if (xRes.data) setXpEvents(xRes.data.map(mapXpEvent));
+    if (pjRes.data) setProjects(pjRes.data.map(mapProject));
+    if (pmRes.data) setProjectMembers(pmRes.data.map(mapProjectMember));
   };
 
   const loadProfile = async (authUserId) => {
@@ -343,6 +386,7 @@ export function AppProvider({ children }) {
         setPendingApprovals([]);
         setUsers([]); setTasks([]); setAnnouncements([]);
         setSuggestions([]); setReports([]); setReadSet(new Set());
+        setProjects([]); setProjectMembers([]);
       }
     });
     return () => { mounted = false; sub.subscription.unsubscribe(); };
@@ -366,6 +410,8 @@ export function AppProvider({ children }) {
       .on("postgres_changes", { event: "*", schema: "public", table: "workspace_settings" }, refresh)
       .on("postgres_changes", { event: "*", schema: "public", table: "leave_requests" }, refresh)
       .on("postgres_changes", { event: "*", schema: "public", table: "xp_events" }, refresh)
+      .on("postgres_changes", { event: "*", schema: "public", table: "projects" }, refresh)
+      .on("postgres_changes", { event: "*", schema: "public", table: "project_members" }, refresh)
       .on("postgres_changes", { event: "*", schema: "public", table: "pending_approvals" }, async () => {
         const me = currentUserRef.current;
         if (me?.role === "admin") { loadPendingApprovals(); return; }
@@ -813,6 +859,46 @@ export function AppProvider({ children }) {
   const setMode = (mode) => setTheme((t) => ({ ...t, mode }));
   const setAccent = (accent) => setTheme((t) => ({ ...t, accent }));
 
+  /* ------------------------- projects (per-job dashboards) ------------------------- */
+  // Each project's OWN team: project_members rows joined to profiles.
+  const membersByProject = useMemo(() => {
+    const m = {};
+    projectMembers.forEach((pm) => {
+      const u = users.find((x) => x.id === pm.userId);
+      if (!u) return;
+      (m[pm.projectId] = m[pm.projectId] || []).push(u);
+    });
+    return m;
+  }, [projectMembers, users]);
+
+  // What the signed-in member may see: admins see ALL projects; a PM sees
+  // the projects they manage plus any they are a member of; everyone else
+  // sees only the projects they are a member of. Empty until projects.sql
+  // has run — the dashboards then simply have no projects yet.
+  const myProjects = useMemo(() => {
+    const me = currentUser;
+    if (!me) return [];
+    if (me.role === "admin") return projects;
+    const memberOf = new Set(
+      projectMembers.filter((pm) => pm.userId === me.id).map((pm) => pm.projectId)
+    );
+    return projects.filter((p) => p.pmId === me.id || memberOf.has(p.id));
+  }, [projects, projectMembers, currentUser]);
+
+  // Keep the picker on a project the member can actually see: default to
+  // the first visible project when the stored selection is not in myProjects.
+  useEffect(() => {
+    if (!currentUser) return;
+    if (myProjects.length === 0) {
+      if (selectedProjectId !== null) setSelectedProjectId(null);
+      return;
+    }
+    if (!myProjects.some((p) => p.id === selectedProjectId)) {
+      setSelectedProjectId(myProjects[0].id);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [myProjects, currentUser?.id]);
+
   // readMap kept for API compatibility (derived from readSet)
   const readMap = useMemo(() => {
     const m = {};
@@ -838,6 +924,8 @@ export function AppProvider({ children }) {
     addSuggestion, addReport,
     leaveRequests, requestLeave, decideLeave, cancelLeave,
     xpEvents, awardXp, mascot, triggerMascot,
+    projects, projectMembers, membersByProject, myProjects,
+    selectedProjectId, setSelectedProjectId,
     setMode, setAccent,
     toasts, pushToast, dismissToast,
   };

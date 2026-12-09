@@ -8,7 +8,8 @@ import { useApp } from "../store/AppContext.jsx";
 import { useParallax } from "../lib/motion.js";
 import { CountUp, Tilt } from "./ui.jsx";
 import { isOverdue } from "../lib/dates.js";
-import { ROLE_WORLDS as WORLDS, NAV_LABELS } from "../config/brand.js";
+import { ROLE_WORLDS as WORLDS, NAV_LABELS, matchJobTitle } from "../config/brand.js";
+import { getJobComponent } from "./jobs/index.js";
 
 /* Role worlds — the same portal, a different studio for each role.
  * Names/titles/taglines live in src/config/brand.js (ROLE_WORLDS). */
@@ -256,6 +257,12 @@ function WeekScrubber({ tasks, setView, dark }) {
 export default function StudioHome({ setView }) {
   const { currentUser, tasks, pendingApprovals, suggestions, theme, can } = useApp();
   const dark = theme.mode === "dark";
+  /* --- per-job personalized dashboard: if the member's job title
+   * matches one of the 10 jobs, their home IS that job's dashboard.
+   * Anything else falls through to the existing role-based worlds
+   * below, exactly as before. --- */
+  const jobKey = matchJobTitle(currentUser?.title);
+  const JobDashboard = jobKey ? getJobComponent(jobKey) : null;
   const world = WORLDS[currentUser?.role] || WORLDS.staff;
   const parallaxRef = useParallax();
 
@@ -308,6 +315,10 @@ export default function StudioHome({ setView }) {
     "admin-approvals": pendingCount,
     "admin-suggestions": suggestions.length,
   };
+
+  /* Job dashboard takes over the whole home view (hooks above already
+   * ran, so hook order is identical on every render). */
+  if (JobDashboard) return <JobDashboard setView={setView} />;
 
   return (
     <div ref={parallaxRef} className="relative">

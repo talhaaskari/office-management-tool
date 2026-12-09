@@ -438,15 +438,195 @@ html.light input[type="date"] {
   transition: top .38s cubic-bezier(.22, 1, .36, 1), height .38s cubic-bezier(.22, 1, .36, 1), opacity .25s ease;
 }
 
+/* ---------- Per-job dashboard animations (JobDashboard shell) ---------- */
+@keyframes job-fade-swap {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.job-fade-swap { animation: job-fade-swap .45s cubic-bezier(.22, 1, .36, 1) both; }
+@keyframes job-bar-fill {
+  from { width: 0; }
+  to { width: var(--job-w, 0%); }
+}
+.job-bar-fill { animation: job-bar-fill .8s cubic-bezier(.22, 1, .36, 1) both; }
+@keyframes job-orb-float {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  50% { transform: translate(14px, -18px) scale(1.15); }
+}
+.job-orb {
+  position: absolute; width: 54px; height: 54px; border-radius: 50%;
+  opacity: .55; filter: blur(2px); animation: job-orb-float 7s ease-in-out infinite;
+}
+.job-orb-2 { animation-duration: 9s; animation-delay: -2s; width: 38px; height: 38px; }
+.job-orb-3 { animation-duration: 11s; animation-delay: -4s; width: 26px; height: 26px; }
+@keyframes job-dash-move { to { stroke-dashoffset: -140; } }
+.job-dash { animation: job-dash-move 6s linear infinite; }
+@keyframes job-wheel-spin { to { transform: rotate(360deg); } }
+.job-wheel {
+  position: absolute; left: 6%; top: 50%; width: 110px; height: 110px;
+  transform: translateY(-50%); border-radius: 50%;
+  background: conic-gradient(#ff5c8a, #ff9f43, #ffd166, #2ec4b6, #7c5cff, #ff5c8a);
+  opacity: .85; animation: job-wheel-spin 14s linear infinite;
+  -webkit-mask: radial-gradient(circle, transparent 58%, #000 59%);
+  mask: radial-gradient(circle, transparent 58%, #000 59%);
+}
+@keyframes job-drift {
+  0%, 100% { transform: translateY(0) rotate(0deg); opacity: .5; }
+  50% { transform: translateY(-16px) rotate(12deg); opacity: .9; }
+}
+.job-float-shape { position: absolute; width: 26px; height: 26px; animation: job-drift 6s ease-in-out infinite; }
+.job-square { background: color-mix(in srgb, var(--job-accent2) 55%, transparent); border-radius: 6px; }
+.job-circle { background: color-mix(in srgb, var(--job-accent) 55%, transparent); border-radius: 50%; }
+.job-float-late { animation-delay: -3s; }
+@keyframes job-clip-pulse {
+  0%, 100% { transform: scaleY(1); opacity: .85; }
+  50% { transform: scaleY(1.25); opacity: 1; }
+}
+.job-clip { height: 34px; border-radius: 6px; animation: job-clip-pulse 2.4s ease-in-out infinite; }
+@keyframes job-wave {
+  0%, 100% { transform: scaleY(.3); }
+  50% { transform: scaleY(1); }
+}
+.job-wave-bar { flex: 1; height: 100%; border-radius: 2px; transform-origin: center; animation: job-wave 1.1s ease-in-out infinite; }
+@keyframes job-playhead-sweep {
+  0% { left: 6%; }
+  100% { left: 92%; }
+}
+.job-playhead {
+  position: absolute; top: 12%; bottom: 12%; width: 2px;
+  background: #fff; box-shadow: 0 0 8px rgba(255,255,255,.8);
+  animation: job-playhead-sweep 8s ease-in-out infinite alternate;
+}
+@keyframes job-caret-blink { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0; } }
+.job-caret { animation: job-caret-blink 1s steps(1) infinite; }
+@keyframes job-heart-rise {
+  0% { transform: translateY(0) scale(.8); opacity: 0; }
+  15% { opacity: .9; }
+  100% { transform: translateY(-90px) scale(1.15); opacity: 0; }
+}
+.job-heart {
+  position: absolute; bottom: 12%; color: var(--job-accent); font-size: 20px;
+  animation: job-heart-rise 4s ease-in infinite;
+}
+.job-followers-chip {
+  position: absolute; right: 6%; top: 18%;
+  display: flex; align-items: center; gap: 6px;
+  background: rgba(0,0,0,.45); color: #fff; backdrop-filter: blur(6px);
+  font-size: 11px; font-weight: 700; padding: 8px 12px; border-radius: 999px;
+  animation: job-drift 5s ease-in-out infinite;
+}
+@keyframes job-stair-bounce {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-8px); }
+}
+.job-stair { width: 26px; border-radius: 6px 6px 0 0; animation: job-stair-bounce 1.6s ease-in-out infinite; }
+.job-xp-chip {
+  position: absolute; right: 8%; top: 20%;
+  background: linear-gradient(135deg, var(--job-accent), var(--job-accent2));
+  color: #fff; font-size: 12px; font-weight: 800; padding: 8px 14px; border-radius: 999px;
+  box-shadow: 0 8px 24px rgba(0,0,0,.3); animation: job-drift 4s ease-in-out infinite;
+}
+@keyframes job-star-twinkle {
+  0%, 100% { opacity: .25; transform: scale(.7) rotate(0deg); }
+  50% { opacity: 1; transform: scale(1.2) rotate(25deg); }
+}
+.job-star { position: absolute; color: #fff; font-size: 16px; animation: job-star-twinkle 2.2s ease-in-out infinite; }
+.job-star-2 { animation-delay: -.7s; font-size: 12px; }
+.job-star-3 { animation-delay: -1.4s; font-size: 20px; }
+.job-prompt-card {
+  background: rgba(0,0,0,.5); backdrop-filter: blur(6px);
+  border: 1px solid rgba(255,255,255,.14); border-radius: 16px;
+  padding: 14px 18px; max-width: 560px; display: flex; align-items: center; gap: 2px;
+}
+@keyframes job-dot-bounce {
+  0%, 60%, 100% { transform: translateY(0); opacity: .5; }
+  30% { transform: translateY(-5px); opacity: 1; }
+}
+.job-typing-dots { display: inline-flex; gap: 4px; margin-left: 10px; }
+.job-typing-dots i {
+  width: 6px; height: 6px; border-radius: 50%; background: #fff;
+  animation: job-dot-bounce 1.2s ease-in-out infinite;
+}
+.job-typing-dots i:nth-child(2) { animation-delay: .15s; }
+.job-typing-dots i:nth-child(3) { animation-delay: .3s; }
+@keyframes job-node-pulse {
+  0%, 100% { transform: translate(-50%, -50%) scale(1); box-shadow: 0 0 0 0 rgba(99,102,241,.5); }
+  50% { transform: translate(-50%, -50%) scale(1.25); box-shadow: 0 0 0 8px rgba(99,102,241,0); }
+}
+.job-node {
+  position: absolute; width: 12px; height: 12px; border-radius: 50%;
+  background: var(--job-accent2); animation: job-node-pulse 2.4s ease-in-out infinite;
+}
+@keyframes job-gantt-slide {
+  0%, 100% { transform: scaleX(.92); }
+  50% { transform: scaleX(1); }
+}
+.job-gantt-bar {
+  position: absolute; left: 6%; height: 14px; border-radius: 999px;
+  background: linear-gradient(90deg, var(--job-accent), var(--job-accent2));
+  opacity: .8; transform-origin: left; animation: job-gantt-slide 5s ease-in-out infinite;
+}
+.job-gantt-today {
+  position: absolute; top: 8%; bottom: 8%; width: 0;
+  border-left: 2px dashed rgba(255,255,255,.65);
+}
+.job-gantt-pill {
+  position: absolute; top: -2px; left: 50%; transform: translateX(-50%);
+  background: var(--job-accent); color: #fff; font-size: 9px; font-weight: 800;
+  padding: 2px 7px; border-radius: 999px; white-space: nowrap;
+}
+@keyframes job-blob-morph {
+  0%, 100% { border-radius: 58% 42% 55% 45% / 55% 48% 52% 45%; transform: rotate(0deg) scale(1); }
+  50% { border-radius: 45% 55% 42% 58% / 48% 58% 42% 52%; transform: rotate(8deg) scale(1.06); }
+}
+.job-blob {
+  position: absolute; left: 8%; top: 16%; width: 120px; height: 110px;
+  background: linear-gradient(135deg, var(--job-accent), var(--job-accent2));
+  opacity: .75; animation: job-blob-morph 9s ease-in-out infinite;
+}
+@keyframes job-spin-slow { to { transform: rotate(360deg); } }
+.job-spin-square {
+  position: absolute; right: 16%; top: 20%; width: 52px; height: 52px;
+  border: 2px solid var(--job-accent2); border-radius: 10px;
+  animation: job-spin-slow 12s linear infinite;
+}
+@keyframes job-triangle-float {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  50% { transform: translateY(-14px) rotate(10deg); }
+}
+.job-float-triangle {
+  position: absolute; right: 32%; bottom: 18%; width: 0; height: 0;
+  border-left: 16px solid transparent; border-right: 16px solid transparent;
+  border-bottom: 28px solid var(--job-accent); opacity: .7;
+  animation: job-triangle-float 5s ease-in-out infinite;
+}
+.job-code-window {
+  background: rgba(2, 6, 23, .72); border: 1px solid rgba(255,255,255,.12);
+  border-radius: 16px; padding: 14px 18px; width: 100%; max-width: 560px;
+  backdrop-filter: blur(6px);
+}
+@keyframes job-code-in {
+  from { opacity: 0; transform: translateX(-10px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+.job-code-line { opacity: 0; animation: job-code-in .5s ease forwards; }
+
 /* respect users who prefer less motion */
 @media (prefers-reduced-motion: reduce) {
   .anim-rise, .anim-scene, .anim-pop, .anim-lower-third, .anim-reel,
   .anim-rec-dot, .anim-aperture-ring, .anim-aperture-open, .anim-glow-pulse,
   .anim-drift-a, .anim-drift-b, .anim-mascot-bob, .anim-mascot-jump,
   .anim-mascot-blink, .anim-mascot-wiggle, .anim-ticker,
-  .anim-sweep-beam, .toast-bar, .filmstrip, .confetti-piece {
+  .anim-sweep-beam, .toast-bar, .filmstrip, .confetti-piece,
+  .job-fade-swap, .job-bar-fill, .job-orb, .job-dash, .job-wheel,
+  .job-float-shape, .job-clip, .job-wave-bar, .job-playhead, .job-caret,
+  .job-heart, .job-followers-chip, .job-stair, .job-xp-chip, .job-star,
+  .job-typing-dots i, .job-node, .job-gantt-bar, .job-blob,
+  .job-spin-square, .job-float-triangle, .job-code-line {
     animation: none !important;
   }
+  .job-code-line { opacity: 1; }
+  .job-bar-fill { width: var(--job-w, 0%); }
   .card-lift:hover { transform: none; }
   .btn-shine::after { display: none; }
 }

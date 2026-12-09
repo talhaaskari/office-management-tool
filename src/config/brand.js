@@ -108,6 +108,11 @@ export const ROLE_WORLDS = {
   staff: { name: "Shoot Floor", title: "Crew", tagline: "Today's shots, on your call sheet." },
 };
 
+/* ── Per-job personalized dashboards (additive) ───────────────────────
+   JOB_CONFIG + matchJobTitle live in ./jobs.js; re-exported here so
+   existing imports from brand.js keep working. */
+export { JOB_CONFIG, JOB_KEYS, matchJobTitle, normalizeJobTitle } from "./jobs.js";
+
 /** Gamification levels — `name` is the display name, `min` the XP threshold */
 export const LEVELS = [
   { level: 1, name: "Rookie", min: 0 },

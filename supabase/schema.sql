@@ -74,6 +74,53 @@ create table if not exists reports (
   created_at timestamptz not null default now()
 );
 
+-- 8) projects: each project has its OWN team, and a Project Manager has
+-- a different team per project (see project_members below)
+create table if not exists projects (
+  id uuid primary key default gen_random_uuid(),
+  title text not null,
+  description text not null default '',
+  status text not null default 'active' check (status in ('active', 'paused', 'done')),
+  deadline date,
+  pm_id uuid references profiles(id) on delete set null,
+  created_at timestamptz not null default now()
+);
+
+-- 9) project members: each project's OWN team
+create table if not exists project_members (
+  project_id uuid not null references projects(id) on delete cascade,
+  user_id uuid not null references profiles(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (project_id, user_id)
+);
+
+-- tasks can optionally belong to a project (free-text tasks.project stays)
+alter table tasks add column if not exists project_id uuid references projects(id) on delete set null;
+
+-- ─────────────────────────────────────────────────────────────
+-- Helpers: SECURITY DEFINER so RLS policies can check membership
+-- without tripping over RLS themselves.
+-- ─────────────────────────────────────────────────────────────
+create or replace function public.has_profile()
+returns boolean language sql stable security definer as $$
+  select exists (select 1 from public.profiles where id = auth.uid());
+$$;
+
+create or replace function public.is_admin()
+returns boolean language sql stable security definer as $$
+  select exists (select 1 from public.profiles where id = auth.uid() and role = 'admin');
+$$;
+
+create or replace function public.is_project_member(p_id uuid)
+returns boolean language sql stable security definer as $$
+  select exists (select 1 from public.project_members where project_id = p_id and user_id = auth.uid());
+$$;
+
+create or replace function public.is_project_pm(p_id uuid)
+returns boolean language sql stable security definer as $$
+  select exists (select 1 from public.projects where id = p_id and pm_id = auth.uid());
+$$;
+
 -- ─────────────────────────────────────────────────────────────
 -- Row Level Security: this is an internal trusted portal.
 -- Any signed-in staff member can read/write; the app's own
@@ -86,6 +133,8 @@ alter table announcements enable row level security;
 alter table announcement_reads enable row level security;
 alter table suggestions enable row level security;
 alter table reports enable row level security;
+alter table projects enable row level security;
+alter table project_members enable row level security;
 
 drop policy if exists "staff full access" on profiles;
 drop policy if exists "staff full access" on tasks;
@@ -103,6 +152,69 @@ create policy "staff full access" on announcement_reads for all to authenticated
 create policy "staff full access" on suggestions       for all to authenticated using (true) with check (true);
 create policy "staff full access" on reports           for all to authenticated using (true) with check (true);
 
+-- Projects are visible only to their own people — the admin, the
+-- project's PM, and its members. Only the admin creates or deletes
+-- projects; the PM manages their own project's team.
+drop policy if exists "projects read" on projects;
+create policy "projects read" on projects
+  for select to authenticated
+  using (public.is_admin() or public.is_project_pm(id) or public.is_project_member(id));
+
+drop policy if exists "projects create admin" on projects;
+create policy "projects create admin" on projects
+  for insert to authenticated
+  with check (public.is_admin());
+
+drop policy if exists "projects update admin or pm" on projects;
+create policy "projects update admin or pm" on projects
+  for update to authenticated
+  using (public.is_admin() or public.is_project_pm(id))
+  with check (public.is_admin() or public.is_project_pm(id));
+
+drop policy if exists "projects delete admin" on projects;
+create policy "projects delete admin" on projects
+  for delete to authenticated
+  using (public.is_admin());
+
+drop policy if exists "project members read" on project_members;
+create policy "project members read" on project_members
+  for select to authenticated
+  using (public.is_admin() or public.is_project_pm(project_id) or public.is_project_member(project_id));
+
+drop policy if exists "project members add admin or pm" on project_members;
+create policy "project members add admin or pm" on project_members
+  for insert to authenticated
+  with check (public.is_admin() or public.is_project_pm(project_id));
+
+drop policy if exists "project members remove admin or pm" on project_members;
+create policy "project members remove admin or pm" on project_members
+  for delete to authenticated
+  using (public.is_admin() or public.is_project_pm(project_id));
+
+-- ─────────────────────────────────────────────────────────────
+-- Realtime: projects + project_members join the supabase_realtime
+-- publication so the app's live channel sees their changes.
+-- Safe to re-run: tables already in the publication are skipped.
+-- ─────────────────────────────────────────────────────────────
+do $$
+declare
+  t text;
+begin
+  foreach t in array array['projects', 'project_members'] loop
+    if not exists (
+      select 1 from pg_publication_tables
+      where pubname = 'supabase_realtime'
+        and schemaname = 'public'
+        and tablename = t
+    ) then
+      execute format('alter publication supabase_realtime add table public.%I', t);
+      raise notice 'Added % to realtime.', t;
+    else
+      raise notice '% is already in realtime.', t;
+    end if;
+  end loop;
+end $$;
+
 -- ─────────────────────────────────────────────────────────────
 -- Example: seed the first admin profile. Create the user first in
 -- Dashboard → Authentication → Users → "Add user" (check
@@ -112,3 +224,20 @@ create policy "staff full access" on reports           for all to authenticated 
 insert into profiles (id, name, title, role, email)
 select id, 'Your Name', 'Administrator', 'admin', email from auth.users where email = 'admin@company.internal'
 on conflict (id) do update set name = excluded.name, title = excluded.title, role = excluded.role;
+
+-- Verify: all 9 tables exist, projects tables have their 7 policies,
+-- and tasks carries project_id
+select table_name from information_schema.tables
+where table_name in ('profiles', 'tasks', 'task_notes', 'announcements', 'announcement_reads', 'suggestions', 'reports', 'projects', 'project_members')
+order by table_name;
+
+select policyname, cmd from pg_policies
+where tablename in ('projects', 'project_members')
+order by tablename, policyname;
+
+select 'projects' as table_name, count(*) as rows from projects
+union all
+select 'project_members', count(*) from project_members;
+
+select column_name from information_schema.columns
+where table_name = 'tasks' and column_name = 'project_id';
