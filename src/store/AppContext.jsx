@@ -1,11 +1,10 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "../lib/supabase.js";
 import { PERMISSIONS, ROLES } from "../config/brand.js";
+import { applyCustomAccentVars, clearCustomAccentVars } from "../lib/customTheme.js";
 import { todayISO } from "../lib/dates.js";
 import { XP, levelFor, xpTotalFor } from "../lib/gamification.js";
 import { PEACE_LOGO_DATA_URI } from "../lib/peaceLogo.js";
-
-const THEME_KEY = "peace_staff_theme_v1"; // per-device UI preference stays local
 
 /* ------------------------- mappers: DB <-> app ------------------------- */
 const toMillis = (iso) => (iso ? new Date(iso).getTime() : null);
@@ -19,6 +18,7 @@ function mapProfile(p) {
     title: p.title,
     role: p.role,
     email: p.email,
+    phone: p.phone || "",
     permissions: p.permissions ?? null,
     mustChangePassword: !!p.must_change_password,
     createdAt: toMillis(p.created_at),
@@ -120,7 +120,9 @@ function mapBranding(s) {
     logoUrl: s.logo_url || PEACE_LOGO_DATA_URI, // bundled Peace logo is the default; admin can override it in Branding
     themeMode: s.theme_mode || "dark",
     themeAccent: s.theme_accent || "cobalt",
-    forceTheme: !!s.force_theme,
+    themeCustomPrimary: s.theme_custom_primary || null, // null until theme-colors.sql has run
+    themeCustomAccent: s.theme_custom_accent || null,
+    forceTheme: !!s.force_theme, // legacy column — theme is always global now; kept only so old rows still map
     eventName: s.event_name || "",
   };
 }
@@ -142,7 +144,7 @@ function mapApproval(a) {
   };
 }
 
-const DEFAULT_BRANDING = { logoUrl: PEACE_LOGO_DATA_URI, themeMode: "dark", themeAccent: "cobalt", forceTheme: false, eventName: "" };
+const DEFAULT_BRANDING = { logoUrl: PEACE_LOGO_DATA_URI, themeMode: "dark", themeAccent: "cobalt", themeCustomPrimary: null, themeCustomAccent: null, forceTheme: false, eventName: "" };
 
 const SELECTED_PROJECT_KEY = "peace-selected-project"; // per-device project picker stays local
 
@@ -180,13 +182,6 @@ export function AppProvider({ children }) {
   };
   const dismissToast = (id) => setToasts((prev) => prev.filter((t) => t.id !== id));
   const [branding, setBranding] = useState(DEFAULT_BRANDING);
-  const [theme, setTheme] = useState(() => {
-    try {
-      return JSON.parse(localStorage.getItem(THEME_KEY) || "null") || { mode: "dark", accent: "cobalt" };
-    } catch {
-      return { mode: "dark", accent: "cobalt" };
-    }
-  });
   const currentUserRef = useRef(null);
   currentUserRef.current = currentUser;
 
@@ -426,21 +421,29 @@ export function AppProvider({ children }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [session?.user?.id]);
 
-  /* ------------------------- theme (local, or admin-forced) ------------------------- */
-  const effectiveTheme = branding.forceTheme
-    ? { mode: branding.themeMode, accent: branding.themeAccent }
-    : theme;
+  /* ------------------------- theme: always global, admin-controlled -------------------------
+     The theme color is the SAME for every member — only the admin can change
+     it (Branding & Theme). There is no per-member theme anymore, so the
+     effective theme always comes from `branding` (workspace_settings id=1),
+     which is realtime-synced to every device. */
+  const effectiveTheme = { mode: branding.themeMode, accent: branding.themeAccent };
   useEffect(() => {
-    if (!branding.forceTheme) {
-      try { localStorage.setItem(THEME_KEY, JSON.stringify(theme)); } catch {}
-    }
     const root = document.documentElement;
     root.classList.toggle("light", effectiveTheme.mode === "light");
     root.setAttribute("data-accent", effectiveTheme.accent);
     document.body.style.background = effectiveTheme.mode === "light" ? "#f1f5f9" : "#090b0f";
     document.body.style.color = effectiveTheme.mode === "light" ? "#0f172a" : "#f1f5f9";
+    // Custom colors: derive the full accent palette from the admin's two
+    // hex values and set it inline (beats the [data-accent] rules). A
+    // preset accent clears the inline vars so its stylesheet rules apply.
+    // Missing/invalid hex applies nothing — the :root (cobalt) base shows.
+    if (effectiveTheme.accent === "custom") {
+      applyCustomAccentVars(root, branding.themeCustomPrimary, branding.themeCustomAccent);
+    } else {
+      clearCustomAccentVars(root);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [theme, branding.forceTheme, branding.themeMode, branding.themeAccent]);
+  }, [branding.themeMode, branding.themeAccent, branding.themeCustomPrimary, branding.themeCustomAccent]);
 
   /* ------------------------- branding (admin) ------------------------- */
   const updateBranding = async (patch) => {
@@ -450,18 +453,29 @@ export function AppProvider({ children }) {
     if (patch.logoUrl !== undefined) db.logo_url = patch.logoUrl;
     if (patch.themeMode !== undefined) db.theme_mode = patch.themeMode;
     if (patch.themeAccent !== undefined) db.theme_accent = patch.themeAccent;
-    if (patch.forceTheme !== undefined) db.force_theme = patch.forceTheme;
+    // Custom colors live in theme-colors.sql — before that file has run,
+    // PostgREST rejects the unknown columns (PGRST204). Say so plainly
+    // instead of crashing or pretending the save worked.
+    if (patch.themeCustomPrimary !== undefined) db.theme_custom_primary = patch.themeCustomPrimary;
+    if (patch.themeCustomAccent !== undefined) db.theme_custom_accent = patch.themeCustomAccent;
     if (patch.eventName !== undefined) db.event_name = patch.eventName || null;
     db.updated_by = me.id;
     db.updated_at = new Date().toISOString();
     const { error } = await supabase.from("workspace_settings").update(db).eq("id", 1);
-    if (error) return { ok: false, error: error.message };
+    if (error) {
+      const msg = error.message || "";
+      if (error.code === "PGRST204" || /theme_custom_(primary|accent)/.test(msg)) {
+        return { ok: false, error: "Custom colors aren't available yet — run supabase/theme-colors.sql in Supabase first, then try again." };
+      }
+      return { ok: false, error: msg };
+    }
     setBranding((b) => ({
       ...b,
       ...(patch.logoUrl !== undefined ? { logoUrl: patch.logoUrl } : {}),
       ...(patch.themeMode !== undefined ? { themeMode: patch.themeMode } : {}),
       ...(patch.themeAccent !== undefined ? { themeAccent: patch.themeAccent } : {}),
-      ...(patch.forceTheme !== undefined ? { forceTheme: patch.forceTheme } : {}),
+      ...(patch.themeCustomPrimary !== undefined ? { themeCustomPrimary: patch.themeCustomPrimary } : {}),
+      ...(patch.themeCustomAccent !== undefined ? { themeCustomAccent: patch.themeCustomAccent } : {}),
       ...(patch.eventName !== undefined ? { eventName: patch.eventName } : {}),
     }));
     return { ok: true };
@@ -532,6 +546,7 @@ export function AppProvider({ children }) {
         title: (title || "").trim() || old.title,
         role: ROLES.some((r) => r.id === role) ? role : old.role,
         email: req.email,
+        phone: old.phone || req.phone || null,
         permissions: old.permissions ?? null,
         must_change_password: false,
       });
@@ -559,6 +574,7 @@ export function AppProvider({ children }) {
         title: (title || "").trim() || "Staff",
         role: ROLES.some((r) => r.id === role) ? role : "staff",
         email: req.email,
+        phone: req.phone || null,
         permissions: null,
         must_change_password: false,
       });
@@ -615,6 +631,50 @@ export function AppProvider({ children }) {
     const { error } = await supabase.from("profiles").update({ permissions }).eq("id", id);
     if (error) return;
     setUsers((prev) => prev.map((u) => (u.id === id ? { ...u, permissions } : u)));
+  };
+
+  // Admin edits a member's details (name, job title, phone, role).
+  // NOTE: changing the job title changes which per-job dashboard the member
+  // sees — dashboards match on profiles.title (see config/jobs.js).
+  const updateUserDetails = async (userId, { name, title, phone, role }) => {
+    const me = currentUserRef.current;
+    if (!me || me.role !== "admin") return { ok: false, error: "Only administrators can edit staff details." };
+    // Self-demotion would lock the only admin out of admin-only sections.
+    if (userId === me.id && role !== undefined && role !== "admin") {
+      return { ok: false, error: "You can't remove your own Administrator role — another admin would have to do it." };
+    }
+    const cleanName = (name || "").trim();
+    const cleanTitle = (title || "").trim();
+    if (!cleanName) return { ok: false, error: "Name can't be empty." };
+    if (!cleanTitle) return { ok: false, error: "Job title can't be empty." };
+    if (role !== undefined && !ROLES.some((r) => r.id === role)) return { ok: false, error: "Unknown role." };
+    const target = users.find((u) => u.id === userId);
+    if (!target) return { ok: false, error: "Member not found — they may have been removed." };
+    const cleanPhone = (phone || "").trim() || null;
+    const db = { name: cleanName, title: cleanTitle, phone: cleanPhone };
+    // A role change resets per-member permission overrides to the new
+    // role's default — same as updateUserRole.
+    const roleChanged = role !== undefined && role !== target.role;
+    if (role !== undefined) db.role = role;
+    if (roleChanged) db.permissions = null;
+    let { error } = await supabase.from("profiles").update(db).eq("id", userId);
+    let phoneWarning = null;
+    if (error && (error.code === "PGRST204" || /'phone' column/.test(error.message || ""))) {
+      // profiles.phone doesn't exist yet (staff-details.sql not run):
+      // save everything else and say plainly the phone wasn't stored.
+      const dbNoPhone = { name: db.name, title: db.title };
+      if (db.role !== undefined) dbNoPhone.role = db.role;
+      if (db.permissions !== undefined) dbNoPhone.permissions = db.permissions;
+      ({ error } = await supabase.from("profiles").update(dbNoPhone).eq("id", userId));
+      if (!error) phoneWarning = "Saved — but the phone number wasn't stored. Run supabase/staff-details.sql in Supabase first.";
+    }
+    if (error) return { ok: false, error: error.message };
+    const next = { ...target, name: cleanName, title: cleanTitle, phone: cleanPhone || "" };
+    if (role !== undefined) next.role = role;
+    if (roleChanged) next.permissions = null;
+    setUsers((prev) => prev.map((u) => (u.id === userId ? next : u)));
+    if (userId === me.id) setCurrentUser(next);
+    return { ok: true, warning: phoneWarning };
   };
 
   /* ------------------------- tasks ------------------------- */
@@ -855,10 +915,6 @@ export function AppProvider({ children }) {
     return { ok: true };
   };
 
-  /* ------------------------- theme ------------------------- */
-  const setMode = (mode) => setTheme((t) => ({ ...t, mode }));
-  const setAccent = (accent) => setTheme((t) => ({ ...t, accent }));
-
   /* ------------------------- projects (per-job dashboards) ------------------------- */
   // Each project's OWN team: project_members rows joined to profiles.
   const membersByProject = useMemo(() => {
@@ -917,7 +973,7 @@ export function AppProvider({ children }) {
     branding, updateBranding, uploadLogo, removeLogo,
     signInWithGoogle, submitApprovalDetails, logout, can,
     approveRequest, rejectRequest, loadPendingApprovals,
-    removeUser, updateUserRole, updateUserPermissions,
+    removeUser, updateUserRole, updateUserPermissions, updateUserDetails,
     addTask, updateTask, deleteTask, addNote,
     addAnnouncement, deleteAnnouncement,
     markAnnouncementRead, markAllRead,
@@ -926,7 +982,6 @@ export function AppProvider({ children }) {
     xpEvents, awardXp, mascot, triggerMascot,
     projects, projectMembers, membersByProject, myProjects,
     selectedProjectId, setSelectedProjectId,
-    setMode, setAccent,
     toasts, pushToast, dismissToast,
   };
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;

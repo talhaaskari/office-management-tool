@@ -10,6 +10,7 @@ create table if not exists profiles (
   title text not null default 'Staff',
   role text not null default 'staff' check (role in ('admin', 'core', 'staff')),
   email text not null,
+  phone text, -- phone / WhatsApp, optional (admin-editable; see staff-details.sql)
   permissions jsonb, -- null = use role preset; object = per-member overrides
   must_change_password boolean not null default false,
   created_at timestamptz not null default now()

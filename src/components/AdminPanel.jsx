@@ -12,6 +12,7 @@ import { Modal, Field, inputCls, PrimaryButton, GhostButton, EmptyState } from "
 import { TaskEditorModal } from "./TasksBoard.jsx";
 import { formatDateTime, formatDate } from "../lib/dates.js";
 import { downloadReportsPdf } from "../lib/reportPdf.js";
+import { normalizeHex } from "../lib/customTheme.js";
 
 /* ------------------------- section shell ------------------------- */
 function Section({ title, sub, action, children }) {
@@ -114,12 +115,85 @@ function AccessModal({ user, onClose }) {
   );
 }
 
+/* ------------------------- edit member details (admin) -------------------------
+   Name, job title, phone/WhatsApp and role. NOTE: changing the job title
+   changes which per-job dashboard the member sees (dashboards match on
+   profiles.title). An admin can promote others to Administrator, but can
+   never remove their OWN Administrator role (store guard + disabled
+   select below) — that would lock them out of admin-only sections. */
+function EditMemberModal({ user, onClose }) {
+  const { currentUser, updateUserDetails, pushToast, theme } = useApp();
+  const dark = theme.mode === "dark";
+  const [name, setName] = useState(user?.name || "");
+  const [title, setTitle] = useState(user?.title || "");
+  const [phone, setPhone] = useState(user?.phone || "");
+  const [role, setRole] = useState(user?.role || "staff");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const isSelf = user?.id === currentUser?.id;
+
+  const save = async () => {
+    setError("");
+    if (!name.trim()) { setError("Name can't be empty."); return; }
+    if (!title.trim()) { setError("Job title can't be empty."); return; }
+    setBusy(true);
+    const res = await updateUserDetails(user.id, { name, title, phone, role });
+    setBusy(false);
+    if (!res.ok) { setError(res.error); return; }
+    if (res.warning) pushToast(res.warning, "rose");
+    else pushToast("Member updated");
+    onClose();
+  };
+
+  return (
+    <Modal open={!!user} onClose={onClose} title={`Edit — ${user?.name}`}>
+      <div className="space-y-3 mb-4">
+        <Field label="Name">
+          <input className={inputCls(dark)} value={name} onChange={(e) => setName(e.target.value)} placeholder="Full name" />
+        </Field>
+        <Field label="Job title">
+          <input className={inputCls(dark)} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Video Editor" />
+        </Field>
+        <p className={`text-[11px] -mt-1 ${dark ? "text-slate-500" : "text-slate-400"}`}>
+          The job title decides which dashboard this member sees.
+        </p>
+        <Field label="Phone / WhatsApp (optional)">
+          <input className={inputCls(dark)} value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="e.g. 0300 1234567" inputMode="tel" />
+        </Field>
+        <Field label="Role">
+          <select
+            className={inputCls(dark)}
+            value={role}
+            disabled={isSelf}
+            onChange={(e) => setRole(e.target.value)}
+          >
+            {ROLES.map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}
+          </select>
+        </Field>
+        {isSelf && (
+          <p className={`text-[11px] -mt-1 ${dark ? "text-slate-500" : "text-slate-400"}`}>
+            You can't change your own role — removing your own Administrator access would lock you out.
+          </p>
+        )}
+      </div>
+      {error && (
+        <div className="mb-4 text-sm font-medium px-4 py-3 rounded-2xl bg-rose-500/10 text-rose-500 border border-rose-500/20">{error}</div>
+      )}
+      <div className="flex gap-3">
+        <GhostButton onClick={onClose} className="flex-1">Cancel</GhostButton>
+        <PrimaryButton onClick={save} disabled={busy} className="flex-1">{busy ? "Saving…" : "Save Changes"}</PrimaryButton>
+      </div>
+    </Modal>
+  );
+}
+
 /* ------------------------- staff admin ------------------------- */
 function StaffAdmin() {
   const { users, currentUser, removeUser, updateUserRole, theme } = useApp();
   const dark = theme.mode === "dark";
   const [confirmDel, setConfirmDel] = useState(null);
   const [accessUser, setAccessUser] = useState(null);
+  const [editUser, setEditUser] = useState(null);
 
   const th = `text-left text-[11px] font-bold uppercase tracking-wider px-4 py-3 ${dark ? "text-slate-500" : "text-slate-400"}`;
   const td = `px-4 py-3 text-sm ${dark ? "text-slate-200" : "text-slate-700"}`;
@@ -143,7 +217,7 @@ function StaffAdmin() {
                       <div className="w-9 h-9 rounded-xl accent-gradient-bg text-white flex items-center justify-center font-bold text-sm shrink-0">{u.name.charAt(0)}</div>
                       <div>
                         <div className="font-semibold">{u.name} {u.id === currentUser.id && <span className={`text-[10px] font-mono ${dark ? "text-slate-500" : "text-slate-400"}`}>(you)</span>}</div>
-                        <div className={`text-xs ${dark ? "text-slate-500" : "text-slate-400"}`}>{u.title}</div>
+                        <div className={`text-xs ${dark ? "text-slate-500" : "text-slate-400"}`}>{u.title}{u.phone ? <span className="font-mono"> · {u.phone}</span> : ""}</div>
                       </div>
                     </div>
                   </td>
@@ -164,6 +238,13 @@ function StaffAdmin() {
                   <td className={`${td} font-mono text-xs`}>{u.email}</td>
                   <td className={td}>
                     <div className="flex gap-1">
+                      <button
+                        onClick={() => setEditUser(u)}
+                        className={`p-2 rounded-lg ${dark ? "text-slate-400 hover:bg-white/10" : "text-slate-500 hover:bg-slate-900/5"}`}
+                        title={`Edit ${u.name}'s details`}
+                      >
+                        <Pencil size={15} />
+                      </button>
                       <button
                         onClick={() => u.id !== currentUser.id && setAccessUser(u)}
                         disabled={u.id === currentUser.id}
@@ -198,11 +279,15 @@ function StaffAdmin() {
         ))}
       </div>
       <p className={`text-[11px] mt-3 ${dark ? "text-slate-500" : "text-slate-400"}`}>
-        Tap the <ShieldCheck size={11} className="inline -mt-0.5" /> shield on any member for fine-grained access control — toggle individual permissions per person. Changing a role resets custom access to that role's default.
+        Tap the <Pencil size={11} className="inline -mt-0.5" /> pencil on any member to edit their name, job title, phone and role — changing the job title changes which dashboard they see. Tap the <ShieldCheck size={11} className="inline -mt-0.5" /> shield for fine-grained access control — toggle individual permissions per person. Changing a role resets custom access to that role's default.
       </p>
 
       {accessUser && (
         <AccessModal key={accessUser.id} user={accessUser} onClose={() => setAccessUser(null)} />
+      )}
+
+      {editUser && (
+        <EditMemberModal key={editUser.id} user={editUser} onClose={() => setEditUser(null)} />
       )}
 
       <Modal open={!!confirmDel} onClose={() => setConfirmDel(null)} title={`Remove ${confirmDel?.name}?`}>
@@ -498,7 +583,10 @@ function TasksAdmin() {
   );
 }
 
-/* ------------------------- branding & theme (admin) ------------------------- */
+/* ------------------------- branding & theme (admin) -------------------------
+   The workspace theme is GLOBAL: every member sees exactly this look, and
+   only an administrator can change it here. Members have no theme controls
+   anywhere else in the portal. */
 function BrandingAdmin() {
   const { branding, updateBranding, uploadLogo, theme } = useApp();
   const dark = theme.mode === "dark";
@@ -506,11 +594,18 @@ function BrandingAdmin() {
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState("");
+  // Custom colors: text fields hold the raw input; the color swatches show
+  // the value whenever it parses as a hex color.
+  const [customPrimary, setCustomPrimary] = useState(branding.themeCustomPrimary || "#3b82f6");
+  const [customAccent, setCustomAccent] = useState(branding.themeCustomAccent || "#6366f1");
+  const [customError, setCustomError] = useState("");
 
-  // keep the event field in sync when branding changes remotely
+  // keep the fields in sync when branding changes remotely
   useEffect(() => {
     setEventName(branding.eventName || "");
-  }, [branding.eventName]);
+    if (branding.themeCustomPrimary) setCustomPrimary(branding.themeCustomPrimary);
+    if (branding.themeCustomAccent) setCustomAccent(branding.themeCustomAccent);
+  }, [branding.eventName, branding.themeCustomPrimary, branding.themeCustomAccent]);
 
   const save = async (patch) => {
     setBusy(true); setError("");
@@ -519,6 +614,19 @@ function BrandingAdmin() {
       if (!res.ok) setError(res.error);
       else { setSaved(true); setTimeout(() => setSaved(false), 2000); }
     } finally { setBusy(false); }
+  };
+
+  // Picking a preset clears any custom colors; picking custom colors sets
+  // the accent to "custom" and stores both hex values.
+  const saveCustomColors = () => {
+    const p = normalizeHex(customPrimary);
+    const a = normalizeHex(customAccent);
+    if (!p || !a) {
+      setCustomError("Both colors need a valid hex value, e.g. #3b82f6.");
+      return;
+    }
+    setCustomError("");
+    save({ themeAccent: "custom", themeCustomPrimary: p, themeCustomAccent: a });
   };
 
   const onFile = async (e) => {
@@ -538,7 +646,7 @@ function BrandingAdmin() {
     <button
       key={a.id}
       type="button"
-      onClick={() => save({ themeAccent: a.id })}
+      onClick={() => save({ themeAccent: a.id, themeCustomPrimary: null, themeCustomAccent: null })}
       className={`px-4 py-2 rounded-xl text-sm font-semibold border transition ${
         branding.themeAccent === a.id
           ? "border-transparent text-white accent-gradient-bg"
@@ -549,10 +657,36 @@ function BrandingAdmin() {
     </button>
   );
 
+  const customSwatch = (value, onChange, label) => {
+    const parsed = normalizeHex(value);
+    return (
+      <div className="flex-1 min-w-[180px]">
+        <label className={`block text-[11px] font-bold uppercase tracking-wider mb-1 ${dark ? "text-slate-500" : "text-slate-400"}`}>{label}</label>
+        <div className="flex items-center gap-2">
+          <input
+            type="color"
+            value={parsed || "#3b82f6"}
+            onChange={(e) => onChange(e.target.value)}
+            className="w-11 h-11 shrink-0 rounded-xl cursor-pointer bg-transparent border-0 p-0"
+            aria-label={`${label} color picker`}
+          />
+          <input
+            className={`${inputCls(dark)} !py-2 font-mono !text-sm uppercase`}
+            value={value}
+            onChange={(e) => onChange(e.target.value)}
+            placeholder="#3b82f6"
+            maxLength={7}
+            aria-label={`${label} hex value`}
+          />
+        </div>
+      </div>
+    );
+  };
+
   return (
     <Section
       title="Branding & Theme"
-      sub="Control the workspace logo and theme for everyone — e.g. festive looks for events"
+      sub="This theme applies to everyone in the workspace — only administrators can change it"
       action={saved && <span className="text-sm font-semibold text-emerald-500">Saved ✓</span>}
     >
       {error && (
@@ -587,7 +721,7 @@ function BrandingAdmin() {
       <div className="glass rounded-3xl p-6 mb-4">
         <h3 className={`font-bold mb-1 ${dark ? "text-white" : "text-slate-900"}`}>Workspace theme</h3>
         <p className={`text-xs mb-4 ${dark ? "text-slate-400" : "text-slate-500"}`}>
-          Pick the look — e.g. a festive accent for Eid, Independence Day, or a launch event.
+          Pick the look for everyone — e.g. a festive accent for Eid, Independence Day, or a launch event. Members can't change the theme themselves.
         </p>
         <div className="flex gap-2 mb-4 flex-wrap">
           {["dark", "light"].map((m) => (
@@ -608,6 +742,32 @@ function BrandingAdmin() {
         <div className="flex gap-2 mb-4 flex-wrap">
           {ACCENTS.map(accentBtn)}
         </div>
+
+        {/* custom colors */}
+        <div className={`border-t pt-4 mt-2 ${dark ? "border-white/10" : "border-slate-200"}`}>
+          <div className="flex items-center justify-between gap-3 flex-wrap mb-3">
+            <h4 className={`font-bold text-sm ${dark ? "text-white" : "text-slate-900"}`}>Custom colors</h4>
+            {branding.themeAccent === "custom" && (
+              <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-500 border border-emerald-500/25">
+                Custom active · {branding.themeCustomPrimary || "—"} / {branding.themeCustomAccent || "—"}
+              </span>
+            )}
+          </div>
+          <p className={`text-xs mb-3 ${dark ? "text-slate-400" : "text-slate-500"}`}>
+            Pick any two colors — Primary drives buttons and highlights, Accent completes the gradient. Applying them switches the accent to Custom; picking a preset above clears them.
+          </p>
+          <div className="flex gap-3 flex-wrap mb-3">
+            {customSwatch(customPrimary, setCustomPrimary, "Primary color")}
+            {customSwatch(customAccent, setCustomAccent, "Accent color")}
+          </div>
+          {customError && (
+            <div className="mb-3 text-sm font-medium px-4 py-3 rounded-2xl bg-rose-500/10 text-rose-500 border border-rose-500/20">{customError}</div>
+          )}
+          <PrimaryButton onClick={saveCustomColors} disabled={busy}>
+            {busy ? "Saving…" : "Apply custom colors"}
+          </PrimaryButton>
+        </div>
+
         <Field label="Event name (optional)">
           <input
             className={inputCls(dark)}
@@ -617,28 +777,6 @@ function BrandingAdmin() {
             onBlur={() => { if (eventName !== (branding.eventName || "")) save({ eventName }); }}
           />
         </Field>
-      </div>
-
-      {/* force */}
-      <div className="glass rounded-3xl p-6">
-        <div className="flex items-center justify-between gap-4 flex-wrap">
-          <div>
-            <h3 className={`font-bold ${dark ? "text-white" : "text-slate-900"}`}>Apply to everyone</h3>
-            <p className={`text-xs mt-1 ${dark ? "text-slate-400" : "text-slate-500"}`}>
-              {branding.forceTheme
-                ? "ON — every member sees this theme. Their personal theme choice is paused."
-                : "OFF — members see their own theme choice. Turn on to push this look to all devices."}
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => save({ forceTheme: !branding.forceTheme })}
-            className={`w-14 h-7 rounded-full relative transition shrink-0 ${branding.forceTheme ? "accent-gradient-bg" : dark ? "bg-white/10" : "bg-slate-200"}`}
-            aria-label="Force theme for everyone"
-          >
-            <span className={`absolute top-1 w-5 h-5 rounded-full bg-white shadow transition-all ${branding.forceTheme ? "left-8" : "left-1"}`} />
-          </button>
-        </div>
       </div>
     </Section>
   );

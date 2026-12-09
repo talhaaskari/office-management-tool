@@ -7,8 +7,10 @@ create table if not exists workspace_settings (
   id int primary key default 1 check (id = 1), -- single row
   logo_url text,                               -- public URL of uploaded logo (null = default letter mark)
   theme_mode text not null default 'dark' check (theme_mode in ('dark', 'light')),
-  theme_accent text not null default 'cobalt',
-  force_theme boolean not null default false,  -- true = everyone sees admin theme
+  theme_accent text not null default 'cobalt', -- preset id, or 'custom' (see theme_custom_* below)
+  theme_custom_primary text,                -- admin custom Primary color (#rrggbb); null = preset accent
+  theme_custom_accent text,                 -- admin custom Accent color (#rrggbb); null = preset accent
+  force_theme boolean not null default false,  -- legacy: theme is always global now; column kept for old rows
   event_name text,                             -- optional label e.g. "Eid ul Fitr"
   updated_at timestamptz not null default now(),
   updated_by uuid references profiles(id) on delete set null

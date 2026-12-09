@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import {
-  Bell, Sun, Moon, Palette, ChevronDown, CheckCheck, X,
+  Bell, ChevronDown, CheckCheck, X,
   FileText, LogOut,
 } from "lucide-react";
-import { BRAND, ACCENTS, ROLE_LABELS } from "../config/brand.js";
+import { BRAND, ROLE_LABELS } from "../config/brand.js";
 import { useApp } from "../store/AppContext.jsx";
 import { LogoMark } from "./LoginScreen.jsx";
 import { Modal, Field, inputCls, PrimaryButton } from "./ui.jsx";
@@ -223,12 +223,13 @@ function OnAirBadge({ dark }) {
 }
 
 export default function TopBar({ onGoTasks }) {
-  const { currentUser, theme, branding, setMode, setAccent, unreadCount } = useApp();
+  // Theme is global and admin-only now — members have no color/mode
+  // controls here. `branding.eventName` is the admin's optional label
+  // for the current theme (e.g. an event name).
+  const { currentUser, theme, branding, unreadCount } = useApp();
   const dark = theme.mode === "dark";
-  const themeLocked = !!branding?.forceTheme;
   const [notifOpen, setNotifOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
-  const [accentOpen, setAccentOpen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
 
   const iconBtn = `p-2.5 rounded-2xl border transition relative ${
@@ -253,50 +254,9 @@ export default function TopBar({ onGoTasks }) {
 
         <OnAirBadge dark={dark} />
 
-        {/* accent switcher — hidden when admin forces the theme */}
-        {!themeLocked && (
-        <div className="relative">
-          <button onClick={() => setAccentOpen((o) => !o)} className={iconBtn} aria-label="Workspace color" title="Workspace color">
-            <Palette size={18} />
-          </button>
-          {accentOpen && (
-            <>
-              <div className="fixed inset-0 z-30" onClick={() => setAccentOpen(false)} />
-              <div className={`absolute right-0 top-12 z-40 w-44 glass rounded-2xl p-2 shadow-2xl ${dark ? "" : ""}`}
-                style={{ background: dark ? "rgba(13,17,26,.97)" : "rgba(255,255,255,.98)" }}>
-                {ACCENTS.map((a) => {
-                  const dot = {
-                    cobalt: "linear-gradient(135deg,#3b82f6,#6366f1)",
-                    indigo: "linear-gradient(135deg,#6366f1,#8b5cf6)",
-                    emerald: "linear-gradient(135deg,#10b981,#0d9488)",
-                    rose: "linear-gradient(135deg,#f43f5e,#d946ef)",
-                  }[a.id];
-                  return (
-                    <button
-                      key={a.id}
-                      onClick={() => { setAccent(a.id); setAccentOpen(false); }}
-                      className={`w-full flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-medium transition ${dark ? "hover:bg-white/5 text-slate-200" : "hover:bg-slate-900/5 text-slate-700"}`}
-                    >
-                      <span className="w-4 h-4 rounded-full" style={{ background: dot }} />
-                      {a.label}
-                      {theme.accent === a.id && <span className="ml-auto accent-text text-xs font-bold">●</span>}
-                    </button>
-                  );
-                })}
-              </div>
-            </>
-          )}
-        </div>
-        )}
-
-        {/* dark/light toggle — hidden when admin forces the theme */}
-        {!themeLocked && (
-        <button onClick={() => setMode(dark ? "light" : "dark")} className={iconBtn} aria-label="Toggle dark mode" title="Dark / light mode">
-          {dark ? <Sun size={18} /> : <Moon size={18} />}
-        </button>
-        )}
-        {themeLocked && branding?.eventName && (
-          <span className={`hidden sm:inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider px-3 py-1.5 rounded-full ${dark ? "bg-white/5 text-slate-300" : "bg-slate-900/5 text-slate-600"}`} title="Theme set by administrator">
+        {/* event label for the admin-set theme, when the admin set one */}
+        {branding?.eventName && (
+          <span className={`hidden sm:inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider px-3 py-1.5 rounded-full ${dark ? "bg-white/5 text-slate-300" : "bg-slate-900/5 text-slate-600"}`} title="Theme set by your administrator">
             🎉 {branding.eventName}
           </span>
         )}
