@@ -18,6 +18,7 @@ import StudioWall from "./components/StudioWall.jsx";
 import LeavePanel from "./components/LeavePanel.jsx";
 import Leaderboard from "./components/Leaderboard.jsx";
 import Mascot from "./components/Mascot.jsx";
+import VerifyPage from "./components/VerifyPage.jsx";
 
 function Dashboard() {
   const { theme, can } = useApp();
@@ -90,6 +91,10 @@ function Dashboard() {
 function Shell() {
   const { session, currentUser, needsDetails, loading, theme } = useApp();
   const dark = theme.mode === "dark";
+
+  // Public QR employee-verification page — must come BEFORE the
+  // loading/login gates so anonymous visitors never see them.
+  if (window.location.pathname.startsWith("/verify/")) return <VerifyPage />;
 
   if (loading) {
     return (

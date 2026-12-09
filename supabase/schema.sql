@@ -16,6 +16,76 @@ create table if not exists profiles (
   created_at timestamptz not null default now()
 );
 
+-- 1a) employee verifications: minimal PUBLIC table for QR ID-card
+-- checks (see employee-verification.sql). PRIVACY: ONLY id, name,
+-- title, photo_url, status, updated_at — NO email, NO phone, NO
+-- role, NO other profile fields. A trigger on profiles keeps it
+-- in sync: new profile → active row; edit → name/title refresh;
+-- delete → row kept, status flips to 'inactive'.
+create table if not exists employee_verifications (
+  id uuid primary key,
+  name text not null,
+  title text not null default 'Staff',
+  photo_url text,
+  status text not null default 'active' check (status in ('active', 'inactive')),
+  updated_at timestamptz not null default now()
+);
+
+-- Anyone (signed out or signed in) may READ this table — that is
+-- the point of the public verify page. Deliberately NO write
+-- policies: only the SECURITY DEFINER sync trigger below (and the
+-- dashboard / service role) can write to it.
+alter table employee_verifications enable row level security;
+
+drop policy if exists "employee verifications public read" on employee_verifications;
+create policy "employee verifications public read" on employee_verifications
+  for select to anon, authenticated
+  using (true);
+
+create or replace function public.sync_employee_verification()
+returns trigger language plpgsql security definer as $$
+begin
+  if (tg_op = 'DELETE') then
+    -- keep the row, mark the person as no longer employed
+    update public.employee_verifications
+      set status = 'inactive', updated_at = now()
+      where id = old.id;
+    return old;
+  end if;
+
+  -- INSERT or UPDATE: upsert name/title, keep existing status
+  -- (profiles has no status column) and leave photo_url untouched.
+  insert into public.employee_verifications (id, name, title, status, updated_at)
+  values (
+    new.id,
+    coalesce(new.name, 'Staff'),
+    coalesce(new.title, 'Staff'),
+    'active',
+    now()
+  )
+  on conflict (id) do update set
+    name = excluded.name,
+    title = excluded.title,
+    updated_at = now();
+  return new;
+end;
+$$;
+
+drop trigger if exists sync_employee_verification on profiles;
+create trigger sync_employee_verification
+  after insert or update or delete on profiles
+  for each row execute function public.sync_employee_verification();
+
+-- Backfill: no-op on a fresh install (profiles is empty here);
+-- the trigger above mirrors the seed admin insert below.
+insert into employee_verifications (id, name, title, status, updated_at)
+select id, name, title, 'active', now() from profiles
+on conflict (id) do update set
+  name = excluded.name,
+  title = excluded.title,
+  status = 'active',
+  updated_at = now();
+
 -- 2) tasks
 create table if not exists tasks (
   id uuid primary key default gen_random_uuid(),
@@ -242,3 +312,12 @@ select 'project_members', count(*) from project_members;
 
 select column_name from information_schema.columns
 where table_name = 'tasks' and column_name = 'project_id';
+
+-- Verify: employee_verifications exists with its public-read policy
+select table_name from information_schema.tables
+where table_name = 'employee_verifications';
+
+select policyname, cmd, roles from pg_policies
+where tablename = 'employee_verifications';
+
+select 'employee_verifications' as table_name, count(*) as rows from employee_verifications;
