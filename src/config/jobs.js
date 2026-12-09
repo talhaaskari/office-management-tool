@@ -19,6 +19,9 @@ export const JOB_KEYS = [
   "intern",
   "ai agent",
   "developer",
+  "team manager",
+  "programmer",
+  "seo",
 ];
 
 /** Aliases / common variants that map onto a canonical key. */
@@ -35,6 +38,9 @@ const ALIASES = {
   "software engineer": "developer",
   "video editing": "video editor",
   "graphic design": "graphic designer",
+  "team lead": "team manager",
+  "seo specialist": "seo",
+  "seo expert": "seo",
 };
 
 export function normalizeJobTitle(title) {
@@ -297,5 +303,74 @@ export const JOB_CONFIG = {
       { label: "Review PRs", view: "tasks" },
     ],
     kpiDefs: ["Open PRs", "Deploys This Week", "Open Bugs", "Uptime"],
+  },
+  "team manager": {
+    key: "team manager",
+    label: "Team Manager",
+    title: "Team Manager",
+    c: "#0f766e",
+    c2: "#d97706",
+    greeting: "Team tumhare saath hai.",
+    tag: "Team hub · live",
+    animation: "orbit",
+    nav: [
+      { label: "Dashboard", view: "home" },
+      { label: "My Team", view: "admin-staff" },
+      { label: "Standups", view: "schedule" },
+      { label: "Workload", view: "tasks" },
+      { label: "Performance", view: "leaderboard" },
+      { label: "1-on-1s", view: "schedule" },
+    ],
+    ctas: [
+      { label: "Start Standup", view: "schedule" },
+      { label: "Assign Task", view: "tasks" },
+    ],
+    kpiDefs: ["Team Members", "Tasks On Track", "Need Attention", "Team Morale"],
+  },
+  programmer: {
+    key: "programmer",
+    label: "Programmer",
+    title: "Programmer",
+    c: "#6d28d9",
+    c2: "#16a34a",
+    greeting: "Code compile ho raha hai.",
+    tag: "Editor · live",
+    animation: "codefall",
+    nav: [
+      { label: "Dashboard", view: "home" },
+      { label: "My Code", view: "tasks" },
+      { label: "Debug Queue", view: "tasks" },
+      { label: "Modules", view: "tasks" },
+      { label: "Code Reviews", view: "tasks" },
+      { label: "Console", view: "admin-reports" },
+    ],
+    ctas: [
+      { label: "Open Editor", view: "tasks" },
+      { label: "Run Tests", view: "admin-reports" },
+    ],
+    kpiDefs: ["Lines This Week", "Bugs Fixed", "Tests Passing", "Modules Done"],
+  },
+  seo: {
+    key: "seo",
+    label: "SEO Specialist",
+    title: "SEO Specialist",
+    c: "#c2410c",
+    c2: "#15803d",
+    greeting: "Rankings upar ja rahi hain.",
+    tag: "Rankings · live",
+    animation: "ranking",
+    nav: [
+      { label: "Dashboard", view: "home" },
+      { label: "Keywords", view: "tasks" },
+      { label: "Rankings", view: "admin-reports" },
+      { label: "Content Audit", view: "tasks" },
+      { label: "Backlinks", view: "wall" },
+      { label: "Reports", view: "admin-reports" },
+    ],
+    ctas: [
+      { label: "Keyword Research", view: "tasks" },
+      { label: "SEO Audit", view: "admin-reports" },
+    ],
+    kpiDefs: ["Organic Traffic", "Keywords Top 10", "Avg. Position", "Backlinks"],
   },
 };

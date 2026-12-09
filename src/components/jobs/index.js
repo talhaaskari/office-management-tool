@@ -14,6 +14,9 @@ import SmmDashboard from "./SmmDashboard.jsx";
 import InternDashboard from "./InternDashboard.jsx";
 import AiAgentDashboard from "./AiAgentDashboard.jsx";
 import DevDashboard from "./DevDashboard.jsx";
+import TeamManagerDashboard from "./TeamManagerDashboard.jsx";
+import ProgrammerDashboard from "./ProgrammerDashboard.jsx";
+import SeoDashboard from "./SeoDashboard.jsx";
 
 export const JOB_COMPONENTS = {
   hr: HrDashboard,
@@ -26,6 +29,9 @@ export const JOB_COMPONENTS = {
   intern: InternDashboard,
   "ai agent": AiAgentDashboard,
   developer: DevDashboard,
+  "team manager": TeamManagerDashboard,
+  programmer: ProgrammerDashboard,
+  seo: SeoDashboard,
 };
 
 export function getJobComponent(jobKey) {

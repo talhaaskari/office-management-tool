@@ -611,6 +611,45 @@ html.light input[type="date"] {
 }
 .job-code-line { opacity: 0; animation: job-code-in .5s ease forwards; }
 
+/* ---------- Team Manager: orbit ---------- */
+@keyframes job-orbit-spin { to { transform: rotate(360deg); } }
+.job-orbit-ring {
+  border: 1.5px dashed rgba(255,255,255,.55);
+  animation: job-orbit-spin 26s linear infinite;
+}
+.job-orbit-sat {
+  animation: job-orb-float 7s ease-in-out infinite;
+}
+
+/* ---------- Programmer: codefall ---------- */
+@keyframes job-codefall {
+  from { transform: translateY(-46px); opacity: 0; }
+  12% { opacity: .85; }
+  85% { opacity: .85; }
+  to { transform: translateY(215px); opacity: 0; }
+}
+.job-codefall-glyph {
+  position: absolute; top: 0;
+  animation: job-codefall linear infinite;
+}
+
+/* ---------- SEO: ranking ---------- */
+@keyframes job-rank-bounce {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-10px); }
+}
+.job-rank-bar { animation: job-rank-bounce 2.8s ease-in-out infinite; }
+@keyframes job-rank-arrow {
+  0% { stroke-dashoffset: 220; }
+  70%, 100% { stroke-dashoffset: 0; }
+}
+.job-rank-arrow { animation: job-rank-arrow 2.4s ease-out infinite; }
+@keyframes job-search-slide {
+  0%, 100% { transform: translateX(0); }
+  50% { transform: translateX(28px); }
+}
+.job-search-pill { animation: job-search-slide 5s ease-in-out infinite; }
+
 /* respect users who prefer less motion */
 @media (prefers-reduced-motion: reduce) {
   .anim-rise, .anim-scene, .anim-pop, .anim-lower-third, .anim-reel,
@@ -622,7 +661,9 @@ html.light input[type="date"] {
   .job-float-shape, .job-clip, .job-wave-bar, .job-playhead, .job-caret,
   .job-heart, .job-followers-chip, .job-stair, .job-xp-chip, .job-star,
   .job-typing-dots i, .job-node, .job-gantt-bar, .job-blob,
-  .job-spin-square, .job-float-triangle, .job-code-line {
+  .job-spin-square, .job-float-triangle, .job-code-line,
+  .job-orbit-ring, .job-orbit-sat, .job-codefall-glyph,
+  .job-rank-bar, .job-rank-arrow, .job-search-pill {
     animation: none !important;
   }
   .job-code-line { opacity: 1; }
