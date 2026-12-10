@@ -19,6 +19,7 @@ import LeavePanel from "./components/LeavePanel.jsx";
 import Leaderboard from "./components/Leaderboard.jsx";
 import Mascot from "./components/Mascot.jsx";
 import VerifyPage from "./components/VerifyPage.jsx";
+import IdCardMaker from "./components/IdCardMaker.jsx";
 
 function Dashboard() {
   const { theme, can } = useApp();
@@ -47,6 +48,7 @@ function Dashboard() {
       case "schedule": return <Schedule />;
       case "suggestions": return <SuggestionBox />;
       case "report": return <DailyReport />;
+      case "idcard": return <IdCardMaker />;
       default:
         if (view.startsWith("admin-")) {
           const perm = ADMIN_VIEW_PERMS[view];

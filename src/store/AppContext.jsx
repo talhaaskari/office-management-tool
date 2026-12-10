@@ -124,7 +124,20 @@ function mapBranding(s) {
     themeCustomAccent: s.theme_custom_accent || null,
     forceTheme: !!s.force_theme, // legacy column — theme is always global now; kept only so old rows still map
     eventName: s.event_name || "",
+    // ID-card live roles: comma-separated job keys in
+    // workspace_settings.id_card_roles_live (see supabase/id-card-roles.sql).
+    // Null/empty until that file has run → Developer only.
+    idCardRolesLive: parseLiveRoles(s.id_card_roles_live),
   };
+}
+
+/** "developer,hr" → ["developer", "hr"]; empty/unknown → ["developer"]. */
+function parseLiveRoles(raw) {
+  const list = String(raw || "")
+    .split(",")
+    .map((x) => x.trim().toLowerCase())
+    .filter(Boolean);
+  return list.length ? list : ["developer"];
 }
 
 function mapApproval(a) {
@@ -144,7 +157,7 @@ function mapApproval(a) {
   };
 }
 
-const DEFAULT_BRANDING = { logoUrl: PEACE_LOGO_DATA_URI, themeMode: "dark", themeAccent: "cobalt", themeCustomPrimary: null, themeCustomAccent: null, forceTheme: false, eventName: "" };
+const DEFAULT_BRANDING = { logoUrl: PEACE_LOGO_DATA_URI, themeMode: "dark", themeAccent: "cobalt", themeCustomPrimary: null, themeCustomAccent: null, forceTheme: false, eventName: "", idCardRolesLive: ["developer"] };
 
 const SELECTED_PROJECT_KEY = "peace-selected-project"; // per-device project picker stays local
 
@@ -459,11 +472,22 @@ export function AppProvider({ children }) {
     if (patch.themeCustomPrimary !== undefined) db.theme_custom_primary = patch.themeCustomPrimary;
     if (patch.themeCustomAccent !== undefined) db.theme_custom_accent = patch.themeCustomAccent;
     if (patch.eventName !== undefined) db.event_name = patch.eventName || null;
+    // ID-card live roles live in id-card-roles.sql — before that file has
+    // run, PostgREST rejects the unknown column (PGRST204). Say so plainly
+    // instead of crashing or pretending the save worked.
+    if (patch.idCardRolesLive !== undefined) {
+      db.id_card_roles_live = (patch.idCardRolesLive || ["developer"]).join(",");
+    }
     db.updated_by = me.id;
     db.updated_at = new Date().toISOString();
     const { error } = await supabase.from("workspace_settings").update(db).eq("id", 1);
     if (error) {
       const msg = error.message || "";
+      // PGRST204 means an unknown column — name the SQL file for the
+      // column the message mentions, so the admin knows which to run.
+      if (/id_card_roles_live/.test(msg)) {
+        return { ok: false, error: "ID-card roles aren't available yet — run supabase/id-card-roles.sql in Supabase first, then try again." };
+      }
       if (error.code === "PGRST204" || /theme_custom_(primary|accent)/.test(msg)) {
         return { ok: false, error: "Custom colors aren't available yet — run supabase/theme-colors.sql in Supabase first, then try again." };
       }
@@ -477,6 +501,7 @@ export function AppProvider({ children }) {
       ...(patch.themeCustomPrimary !== undefined ? { themeCustomPrimary: patch.themeCustomPrimary } : {}),
       ...(patch.themeCustomAccent !== undefined ? { themeCustomAccent: patch.themeCustomAccent } : {}),
       ...(patch.eventName !== undefined ? { eventName: patch.eventName } : {}),
+      ...(patch.idCardRolesLive !== undefined ? { idCardRolesLive: patch.idCardRolesLive } : {}),
     }));
     return { ok: true };
   };

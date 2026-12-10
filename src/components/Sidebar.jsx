@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import {
   ClipboardList, CalendarDays, MessageSquareHeart, ShieldCheck,
   Users, Megaphone, Inbox, FileBarChart, FileText, Palette, UserCheck, Clapperboard,
-  MonitorPlay, Palmtree, Trophy,
+  MonitorPlay, Palmtree, Trophy, CreditCard,
 } from "lucide-react";
 import { useApp } from "../store/AppContext.jsx";
 import { isOverdue } from "../lib/dates.js";
@@ -36,6 +36,7 @@ export default function Sidebar({ view, setView, mobileOpen, setMobileOpen }) {
     { id: "leaderboard", label: "Leaderboard", icon: <Trophy size={18} /> },
     { id: "suggestions", label: "Suggestion Box", icon: <MessageSquareHeart size={18} /> },
     { id: "report", label: "Daily Report", icon: <FileText size={18} /> },
+    { id: "idcard", label: "My ID Card", icon: <CreditCard size={18} /> },
   ];
   const adminItems = [
     { id: "admin-tasks", label: "Manage Tasks", icon: <ClipboardList size={18} />, perm: "manageTasks" },

@@ -13,6 +13,7 @@ import { TaskEditorModal } from "./TasksBoard.jsx";
 import { formatDateTime, formatDate } from "../lib/dates.js";
 import { downloadReportsPdf } from "../lib/reportPdf.js";
 import { normalizeHex } from "../lib/customTheme.js";
+import { CARD_ROLES } from "../config/idCards.js";
 
 /* ------------------------- section shell ------------------------- */
 function Section({ title, sub, action, children }) {
@@ -599,13 +600,18 @@ function BrandingAdmin() {
   const [customPrimary, setCustomPrimary] = useState(branding.themeCustomPrimary || "#3b82f6");
   const [customAccent, setCustomAccent] = useState(branding.themeCustomAccent || "#6366f1");
   const [customError, setCustomError] = useState("");
+  // ID-card live roles (admin-only): which roles members can pick in
+  // "Apna Card Banao". Saved straight to workspace_settings.
+  const [liveRoles, setLiveRoles] = useState(branding.idCardRolesLive || ["developer"]);
+  const [rolesError, setRolesError] = useState("");
 
   // keep the fields in sync when branding changes remotely
   useEffect(() => {
     setEventName(branding.eventName || "");
     if (branding.themeCustomPrimary) setCustomPrimary(branding.themeCustomPrimary);
     if (branding.themeCustomAccent) setCustomAccent(branding.themeCustomAccent);
-  }, [branding.eventName, branding.themeCustomPrimary, branding.themeCustomAccent]);
+    setLiveRoles(branding.idCardRolesLive || ["developer"]);
+  }, [branding.eventName, branding.themeCustomPrimary, branding.themeCustomAccent, branding.idCardRolesLive]);
 
   const save = async (patch) => {
     setBusy(true); setError("");
@@ -777,6 +783,53 @@ function BrandingAdmin() {
             onBlur={() => { if (eventName !== (branding.eventName || "")) save({ eventName }); }}
           />
         </Field>
+      </div>
+
+      {/* ID-card live roles */}
+      <div className="glass rounded-3xl p-6 mb-4">
+        <h3 className={`font-bold mb-1 ${dark ? "text-white" : "text-slate-900"}`}>ID Cards — live roles</h3>
+        <p className={`text-xs mb-4 ${dark ? "text-slate-400" : "text-slate-500"}`}>
+          Which roles members can pick in “Apna Card Banao”. Only live roles can make a card — the rest show “Coming Soon”. Members can never turn a role on themselves.
+        </p>
+        {rolesError && (
+          <div className="mb-4 text-sm font-medium px-4 py-3 rounded-2xl bg-rose-500/10 text-rose-500 border border-rose-500/20">{rolesError}</div>
+        )}
+        <div className="flex gap-2 flex-wrap">
+          {CARD_ROLES.map((r) => {
+            const live = liveRoles.includes(r.key);
+            return (
+              <button
+                key={r.key}
+                type="button"
+                disabled={busy}
+                onClick={async () => {
+                  const next = live
+                    ? liveRoles.filter((k) => k !== r.key)
+                    : [...liveRoles, r.key];
+                  // Developer stays on: at least one role must remain live.
+                  const safe = next.length ? next : ["developer"];
+                  setRolesError("");
+                  setBusy(true);
+                  try {
+                    const res = await updateBranding({ idCardRolesLive: safe });
+                    if (!res.ok) setRolesError(res.error);
+                    else setLiveRoles(safe);
+                  } finally { setBusy(false); }
+                }}
+                className={`px-4 py-2 rounded-xl text-sm font-semibold border transition ${
+                  live
+                    ? "border-transparent text-white accent-gradient-bg"
+                    : dark ? "border-white/10 text-slate-300 hover:bg-white/5" : "border-slate-200 text-slate-600 hover:bg-slate-50"
+                }`}
+              >
+                {r.label} {live ? "· Live" : "· Soon"}
+              </button>
+            );
+          })}
+        </div>
+        <p className={`text-[11px] mt-3 ${dark ? "text-slate-500" : "text-slate-400"}`}>
+          Live now: {liveRoles.map((k) => CARD_ROLES.find((r) => r.key === k)?.label || k).join(", ") || "—"}
+        </p>
       </div>
     </Section>
   );
