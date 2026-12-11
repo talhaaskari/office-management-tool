@@ -289,19 +289,47 @@ export default function IdCardMaker() {
           )}
         </div>
 
-        {/* live preview */}
+        {/* live preview — hanging card, like the reference:
+            wire + clip, gentle sway, hover shimmer, click to flip */}
         <div className="flex flex-col items-center gap-4">
-          <div key={flipped ? "back" : "front"} className="anim-scene" onClick={() => setFlipped((f) => !f)} style={{ cursor: "pointer" }}>
-            <IdCardScene>
-              {flipped ? (
-                <IdCardBack staffId={displayId} qrModules={qrModules} />
-              ) : (
-                <IdCardFront {...cardProps} />
-              )}
-            </IdCardScene>
+          <div className="idc-hanger">
+            <div className="idc-wire" aria-hidden="true" />
+            <div className="idc-swing anim-idc-sway">
+              <div className="idc-string" aria-hidden="true" />
+              <div className="idc-flip-wrap">
+                <div
+                  className="idc-flip"
+                  onClick={() => setFlipped((f) => !f)}
+                  role="button"
+                  tabIndex={0}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      setFlipped((f) => !f);
+                    }
+                  }}
+                  aria-label={flipped ? "Show card front" : "Show card back"}
+                >
+                  <div className={`idc-flip-inner ${flipped ? "is-flipped" : ""}`}>
+                    <div className="idc-face idc-face-front">
+                      <IdCardScene className="idc-scene-fill">
+                        <IdCardFront {...cardProps} />
+                      </IdCardScene>
+                    </div>
+                    <div className="idc-face idc-face-back">
+                      <IdCardScene className="idc-scene-fill">
+                        <IdCardBack staffId={displayId} qrModules={qrModules} />
+                      </IdCardScene>
+                    </div>
+                  </div>
+                </div>
+                <span className="idc-clip" aria-hidden="true" />
+              </div>
+            </div>
+            <p className="idc-hint">Hover to shimmer · Click / tap to flip</p>
           </div>
           <p className={`text-xs ${dark ? "text-slate-500" : "text-slate-400"}`}>
-            {flipped ? "Back — QR and Terms" : "Front"} · You can also flip the card by clicking it
+            {flipped ? "Back — QR and Terms" : "Front"}
           </p>
           <button
             type="button"

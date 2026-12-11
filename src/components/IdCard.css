@@ -303,3 +303,180 @@
   color: rgba(255, 255, 255, 0.88);
   margin-top: 1.8cqw;
 }
+
+/* ── hanging display — like the "Meet the people" reference ──
+   The card hangs from a thin wire by a clip + string, sways like a
+   pendulum (pivot at the wire), shimmers on hover and flips in 3D
+   on click/tap to show the back. */
+
+.idc-hanger {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+}
+
+/* thin horizontal wire the card hangs from */
+.idc-wire {
+  position: relative;
+  width: min(420px, 94vw);
+  height: 2px;
+  background: linear-gradient(90deg, transparent, rgba(148, 163, 184, 0.75) 18%, rgba(148, 163, 184, 0.75) 82%, transparent);
+  flex: none;
+}
+
+.idc-wire::before,
+.idc-wire::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  width: 7px;
+  height: 7px;
+  margin-top: -3.5px;
+  border-radius: 50%;
+  background: #94a3b8;
+  box-shadow: 0 0 0 2px rgba(148, 163, 184, 0.25);
+}
+
+.idc-wire::before { left: 6%; }
+.idc-wire::after { right: 6%; }
+
+/* pendulum group: string + card, pivots at the wire */
+.idc-swing {
+  margin-top: -6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  transform-origin: top center;
+  will-change: transform;
+}
+
+.anim-idc-sway { animation: idc-sway 5s ease-in-out infinite; }
+
+/* hover — swing gets faster and wider the moment the cursor arrives */
+.idc-hanger:hover .anim-idc-sway {
+  animation-name: idc-sway-fast;
+  animation-duration: 1.6s;
+}
+
+@keyframes idc-sway {
+  0%, 100% { transform: rotate(-1.8deg); }
+  50% { transform: rotate(1.8deg); }
+}
+
+@keyframes idc-sway-fast {
+  0%, 100% { transform: rotate(-4.5deg); }
+  50% { transform: rotate(4.5deg); }
+}
+
+/* short string from the wire down to the card */
+.idc-string {
+  width: 2px;
+  height: 16px;
+  background: linear-gradient(180deg, rgba(148, 163, 184, 0.9), rgba(148, 163, 184, 0.45));
+  flex: none;
+}
+
+/* small metallic clip ring where the string meets the card */
+.idc-clip {
+  position: absolute;
+  top: -7px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2.5px solid #cbd5e1;
+  background: radial-gradient(circle at 35% 30%, #ffffff, #94a3b8 70%);
+  box-shadow: 0 2px 6px rgba(2, 6, 23, 0.35);
+  z-index: 30;
+}
+
+/* 3D flip stage — same size as the old .idc-scene */
+.idc-flip-wrap {
+  position: relative;
+  margin-top: 10px;
+  flex: none;
+}
+
+.idc-flip {
+  position: relative;
+  width: min(320px, 82vw);
+  aspect-ratio: 54 / 86;
+  perspective: 1200px;
+  border-radius: 18px;
+  box-shadow: 0 24px 44px rgba(6, 18, 44, 0.45);
+  overflow: hidden;
+  cursor: pointer;
+  flex: none;
+  outline: none;
+}
+
+.idc-flip:focus-visible {
+  box-shadow: 0 24px 44px rgba(6, 18, 44, 0.45), 0 0 0 3px rgba(59, 130, 246, 0.7);
+}
+
+.idc-flip-inner {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  transition: transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.idc-flip-inner.is-flipped {
+  transform: rotateY(180deg);
+}
+
+.idc-face {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.idc-face-back {
+  transform: rotateY(180deg);
+}
+
+/* the scene fills its flip face (it sets its own size by default) */
+.idc-scene.idc-scene-fill {
+  width: 100%;
+  height: 100%;
+}
+
+/* hover shimmer — a shine that sweeps across the card once per hover */
+.idc-flip::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  pointer-events: none;
+  border-radius: 18px;
+  background: linear-gradient(115deg, transparent 35%, rgba(255, 255, 255, 0.22) 47%, rgba(255, 255, 255, 0.5) 50%, rgba(255, 255, 255, 0.22) 53%, transparent 65%);
+  transform: translateX(-130%);
+}
+
+.idc-flip:hover::after {
+  animation: idc-shimmer 0.9s ease forwards;
+}
+
+@keyframes idc-shimmer {
+  from { transform: translateX(-130%); }
+  to { transform: translateX(130%); }
+}
+
+/* hint under the hanging card, like the reference footer */
+.idc-hint {
+  margin-top: 18px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: #94a3b8;
+  text-align: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .idc-flip-inner { transition: none; }
+  .idc-flip:hover::after { animation: none; }
+}

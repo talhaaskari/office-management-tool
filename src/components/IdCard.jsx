@@ -112,6 +112,6 @@ export function QrSvg({ modules }) {
 }
 
 /** One card face inside a sized scene wrapper (for previews). */
-export function IdCardScene({ children }) {
-  return <div className="idc-scene">{children}</div>;
+export function IdCardScene({ children, className = "" }) {
+  return <div className={`idc-scene ${className}`}>{children}</div>;
 }
