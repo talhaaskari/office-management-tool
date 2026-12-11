@@ -4,14 +4,15 @@
 --
 -- Adds a minimal PUBLIC table (`employee_verifications`) that the
 -- ID-card QR verify page reads. Scanning a card opens the verify
--- page, which looks the id up here and shows name / title / photo
--- and whether the person is still employed.
+-- page, which looks the id up here and shows name / title /
+-- staff ID / photo and whether the person is still employed.
 --
--- PRIVACY: this table holds ONLY id, name, title, photo_url,
--- status and updated_at. NO email, NO phone, NO role, NO
--- permissions, NO other profile fields — ever. The sync trigger
--- below copies name/title only; photo_url stays NULL unless set
--- separately (profiles has no photo column).
+-- PRIVACY: this table holds ONLY id, name, title, staff_id,
+-- photo_url, status and updated_at. NO email, NO phone, NO role,
+-- NO permissions, NO other profile fields — ever. The sync
+-- trigger below copies name/title/staff_id only; photo_url stays
+-- NULL unless set separately (profiles has no photo column).
+-- Staff ID is public-safe: it is printed on the card itself.
 --
 -- A trigger on profiles keeps the table in sync automatically:
 -- new profile → active row; profile edited → name/title refresh;
@@ -36,10 +37,16 @@ create table if not exists employee_verifications (
   id uuid primary key,
   name text not null,
   title text not null default 'Staff',
+  staff_id integer,
   photo_url text,
   status text not null default 'active' check (status in ('active', 'inactive')),
   updated_at timestamptz not null default now()
 );
+
+-- Migration for installs that ran an older version of this file:
+-- add the staff_id column (safe to re-run).
+alter table employee_verifications
+  add column if not exists staff_id integer;
 
 -- ─────────────────────────────────────────────────────────────
 -- Row Level Security: anyone (signed out or signed in) may READ
@@ -71,20 +78,22 @@ begin
     return old;
   end if;
 
-  -- INSERT or UPDATE: upsert name/title, keep existing status
-  -- (profiles has no status column, so nothing here can signal
-  -- a status change) and leave photo_url untouched.
-  insert into public.employee_verifications (id, name, title, status, updated_at)
+  -- INSERT or UPDATE: upsert name/title/staff_id, keep existing
+  -- status (profiles has no status column, so nothing here can
+  -- signal a status change) and leave photo_url untouched.
+  insert into public.employee_verifications (id, name, title, staff_id, status, updated_at)
   values (
     new.id,
     coalesce(new.name, 'Staff'),
     coalesce(new.title, 'Staff'),
+    new.staff_id,
     'active',
     now()
   )
   on conflict (id) do update set
     name = excluded.name,
     title = excluded.title,
+    staff_id = excluded.staff_id,
     updated_at = now();
   return new;
 end;
@@ -97,18 +106,19 @@ create trigger sync_employee_verification
 
 -- ─────────────────────────────────────────────────────────────
 -- Backfill: one active row per existing profile.
--- Safe to re-run: on conflict it refreshes name/title and
--- re-activates the row.
+-- Safe to re-run: on conflict it refreshes name/title/staff_id
+-- and re-activates the row.
 -- ─────────────────────────────────────────────────────────────
-insert into employee_verifications (id, name, title, status, updated_at)
-select id, name, title, 'active', now() from profiles
+insert into employee_verifications (id, name, title, staff_id, status, updated_at)
+select id, name, title, staff_id, 'active', now() from profiles
 on conflict (id) do update set
   name = excluded.name,
   title = excluded.title,
+  staff_id = excluded.staff_id,
   status = 'active',
   updated_at = now();
 
--- Verify: table + its 6 columns only, the 1 public-read policy,
+-- Verify: table + its 7 columns only, the 1 public-read policy,
 -- the trigger, and one row per profile
 select table_name from information_schema.tables
 where table_name = 'employee_verifications';

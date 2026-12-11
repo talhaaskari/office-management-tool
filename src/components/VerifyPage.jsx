@@ -3,16 +3,30 @@ import { ShieldCheck, ShieldX, Clock, Info, Loader2 } from "lucide-react";
 import { supabase } from "../lib/supabase.js";
 import { PEACE_LOGO_DATA_URI } from "../lib/peaceLogo.js";
 import { BRAND } from "../config/brand.js";
+import { formatStaffId } from "../config/idCards.js";
 
 /**
  * Public QR employee-verification page — /verify/<profile-uuid>
  *
  * Anonymous page: no login, no AppProvider theme/branding state.
  * It sets its own styling (dark #111 background, green #1da952 for
- * VERIFIED) and reads ONLY the six public columns of
- * employee_verifications (id, name, title, photo_url, status,
- * updated_at) — never select("*"). No email, phone, role or
- * permissions are ever exposed here.
+ * VERIFIED) and reads ONLY the public-safe columns of
+ * employee_verifications (id, name, title, staff_id, photo_url,
+ * status, updated_at) — never select("*"). No email, phone, role
+ * or permissions are ever exposed here.
+ *
+ * The page shows the person's details (photo, full name, job
+ * title, staff ID) next to the verification status, so whoever
+ * scans the card can match it against the person in front of
+ * them.
+ *
+ * Fallback: if the public table is not set up yet (SQL not run),
+ * the page tries an authenticated staff-record lookup of ONLY
+ * id/name/title/staff_id — that works for a logged-in staff
+ * member scanning on their own phone, so the details still show
+ * while the status reads "unavailable". For a signed-out visitor
+ * there is no public data source until the SQL runs, so the page
+ * shows the unavailable state (never blank, never an error dump).
  *
  * States:
  *  - loading     → spinner while the lookup runs
@@ -68,7 +82,7 @@ export default function VerifyPage() {
     // on the spinner — it falls through to "unavailable" instead.
     const lookup = supabase
       .from("employee_verifications")
-      .select("id,name,title,photo_url,status,updated_at")
+      .select("id,name,title,staff_id,photo_url,status,updated_at")
       .eq("id", uuid)
       .maybeSingle();
     const timeout = new Promise((resolve) =>
@@ -77,24 +91,58 @@ export default function VerifyPage() {
         8000
       )
     );
-    Promise.race([lookup, timeout]).then(({ data, error }) => {
+    Promise.race([lookup, timeout]).then(async ({ data, error }) => {
         if (cancelled) return;
         const now = new Date();
-        if (error) {
-          // e.g. table missing (SQL not run yet) or network failure —
-          // never leak the raw error to the visitor.
-          console.error("Employee verification lookup failed:", error);
-          setStatus("unavailable");
-        } else if (!data) {
-          setStatus("not-found");
-        } else if (data.status === "active") {
-          setRow(data);
-          setStatus("verified");
-        } else {
-          setRow(data);
-          setStatus("inactive");
+        if (!error && data) {
+          if (data.status === "active") {
+            setRow(data);
+            setStatus("verified");
+          } else {
+            setRow(data);
+            setStatus("inactive");
+          }
+          setCheckedAt(now);
+          return;
         }
-        setCheckedAt(now);
+        if (!error) {
+          // No row in the public table.
+          setStatus("not-found");
+          setCheckedAt(now);
+          return;
+        }
+        // Public table missing / unreachable (e.g. SQL not run yet):
+        // try the staff record itself — ONLY the public-safe columns,
+        // and only if this visitor is signed in (anon reads nothing
+        // from profiles by design). If it resolves, the details still
+        // show; only the status stays "unavailable".
+        console.error("Employee verification lookup failed:", error);
+        try {
+          const fallback = supabase
+            .from("profiles")
+            .select("id,name,title,staff_id")
+            .eq("id", uuid)
+            .maybeSingle();
+          const fallbackTimeout = new Promise((resolve) =>
+            setTimeout(
+              () => resolve({ data: null, error: new Error("fallback timed out") }),
+              5000
+            )
+          );
+          const fb = await Promise.race([fallback, fallbackTimeout]);
+          if (!cancelled && fb.data && !fb.error) {
+            setRow({ ...fb.data, photo_url: null, status: "unknown" });
+            setStatus("unavailable");
+            setCheckedAt(now);
+            return;
+          }
+        } catch (e) {
+          console.error("Employee verification fallback failed:", e);
+        }
+        if (!cancelled) {
+          setStatus("unavailable");
+          setCheckedAt(now);
+        }
       });
 
     return () => {
@@ -192,8 +240,9 @@ export default function VerifyPage() {
                 {badge.label}
               </div>
 
-              {/* Person (verified / inactive only) */}
-              {(verified || inactive) && row && (
+              {/* Person details (verified / inactive, or fallback row
+                  when the public table is not set up yet) */}
+              {row && (
                 <div className="mt-6 flex flex-col items-center">
                   {row.photo_url ? (
                     <img
@@ -223,6 +272,53 @@ export default function VerifyPage() {
                   <p className="text-base mt-1" style={{ color: "#d1d5db" }}>
                     {row.title}
                   </p>
+
+                  {/* Details — match the card against the person */}
+                  <div
+                    className="w-full mt-5 rounded-2xl px-4 py-3 text-left"
+                    style={{ backgroundColor: "rgba(255,255,255,0.04)" }}
+                  >
+                    <div className="flex items-center justify-between gap-3 py-1.5">
+                      <span
+                        className="text-xs font-bold tracking-widest"
+                        style={{ color: "#9ca3af" }}
+                      >
+                        STAFF ID
+                      </span>
+                      <span className="text-sm font-bold text-white">
+                        {typeof row.staff_id === "number"
+                          ? formatStaffId(row.staff_id)
+                          : "—"}
+                      </span>
+                    </div>
+                    <div
+                      className="flex items-center justify-between gap-3 py-1.5 border-t"
+                      style={{ borderColor: "rgba(255,255,255,0.08)" }}
+                    >
+                      <span
+                        className="text-xs font-bold tracking-widest"
+                        style={{ color: "#9ca3af" }}
+                      >
+                        STATUS
+                      </span>
+                      <span
+                        className="text-sm font-bold"
+                        style={{
+                          color: verified
+                            ? "#4ade80"
+                            : inactive
+                              ? "#f87171"
+                              : "#fbbf24",
+                        }}
+                      >
+                        {verified
+                          ? "Verified"
+                          : inactive
+                            ? "Not verified"
+                            : "Unknown"}
+                      </span>
+                    </div>
+                  </div>
                 </div>
               )}
 
@@ -233,6 +329,12 @@ export default function VerifyPage() {
               >
                 {badge.sub}
               </p>
+              {unavailable && row && (
+                <p className="text-xs mt-2" style={{ color: "#9ca3af" }}>
+                  Details shown from the staff record — the verification
+                  service is not set up yet.
+                </p>
+              )}
 
               {/* Check time */}
               {checkedAt && (

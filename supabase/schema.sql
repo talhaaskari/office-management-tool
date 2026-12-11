@@ -18,14 +18,15 @@ create table if not exists profiles (
 
 -- 1a) employee verifications: minimal PUBLIC table for QR ID-card
 -- checks (see employee-verification.sql). PRIVACY: ONLY id, name,
--- title, photo_url, status, updated_at — NO email, NO phone, NO
--- role, NO other profile fields. A trigger on profiles keeps it
--- in sync: new profile → active row; edit → name/title refresh;
--- delete → row kept, status flips to 'inactive'.
+-- title, staff_id, photo_url, status, updated_at — NO email, NO
+-- phone, NO role, NO other profile fields. A trigger on profiles
+-- keeps it in sync: new profile → active row; edit → name/title/
+-- staff_id refresh; delete → row kept, status flips to 'inactive'.
 create table if not exists employee_verifications (
   id uuid primary key,
   name text not null,
   title text not null default 'Staff',
+  staff_id integer,
   photo_url text,
   status text not null default 'active' check (status in ('active', 'inactive')),
   updated_at timestamptz not null default now()
@@ -53,19 +54,21 @@ begin
     return old;
   end if;
 
-  -- INSERT or UPDATE: upsert name/title, keep existing status
+  -- INSERT or UPDATE: upsert name/title/staff_id, keep existing status
   -- (profiles has no status column) and leave photo_url untouched.
-  insert into public.employee_verifications (id, name, title, status, updated_at)
+  insert into public.employee_verifications (id, name, title, staff_id, status, updated_at)
   values (
     new.id,
     coalesce(new.name, 'Staff'),
     coalesce(new.title, 'Staff'),
+    new.staff_id,
     'active',
     now()
   )
   on conflict (id) do update set
     name = excluded.name,
     title = excluded.title,
+    staff_id = excluded.staff_id,
     updated_at = now();
   return new;
 end;
@@ -78,11 +81,12 @@ create trigger sync_employee_verification
 
 -- Backfill: no-op on a fresh install (profiles is empty here);
 -- the trigger above mirrors the seed admin insert below.
-insert into employee_verifications (id, name, title, status, updated_at)
-select id, name, title, 'active', now() from profiles
+insert into employee_verifications (id, name, title, staff_id, status, updated_at)
+select id, name, title, staff_id, 'active', now() from profiles
 on conflict (id) do update set
   name = excluded.name,
   title = excluded.title,
+  staff_id = excluded.staff_id,
   status = 'active',
   updated_at = now();
 
