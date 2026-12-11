@@ -2,16 +2,17 @@
  * ID-card PDF — 2 pages, 54x86 mm (credit-card size), front p.1, back p.2.
  *
  * Both faces are redrawn on a 1080x1720 canvas (same geometry as the
- * on-screen card) and embedded as JPEGs via jsPDF. Mirrors the
- * ID Cards Preview artifact's buildPdf().
+ * on-screen card) and embedded as JPEGs via jsPDF. Matches the video
+ * sample: white front with pastel photo backdrop + micro-labels,
+ * pastel iridescent back with avatar, details and QR bottom-right.
  */
 import { jsPDF } from "jspdf";
-import { PEACE_LOGO_DATA_URI } from "./peaceLogo.js";
 import {
   CARD_CANVAS_W,
   CARD_CANVAS_H,
-  CARD_TERMS,
   CARD_SITE,
+  pastelFor,
+  staffNumber,
   slugifyName,
 } from "../config/idCards.js";
 
@@ -20,77 +21,18 @@ const H = CARD_CANVAS_H;
 /** U = 1% of card width — the artifact's cqw unit. */
 const U = W / 100;
 
-function loadImage(src) {
-  return new Promise((resolve, reject) => {
-    const img = new Image();
-    img.onload = () => resolve(img);
-    img.onerror = () => reject(new Error("Logo couldn't be loaded."));
-    img.src = src;
-  });
-}
-
-let whiteLogoPromise = null;
-/** Peace logo re-whitened (white fill via source-in), like the artifact. */
-function whiteLogo() {
-  if (!whiteLogoPromise) {
-    whiteLogoPromise = loadImage(PEACE_LOGO_DATA_URI).then((img) => {
-      const c = document.createElement("canvas");
-      c.width = img.naturalWidth;
-      c.height = img.naturalHeight;
-      const ctx = c.getContext("2d");
-      ctx.drawImage(img, 0, 0);
-      ctx.globalCompositeOperation = "source-in";
-      ctx.fillStyle = "#ffffff";
-      ctx.fillRect(0, 0, c.width, c.height);
-      return c;
-    });
-  }
-  return whiteLogoPromise;
-}
-
 async function ensureFonts() {
   try {
     await Promise.all([
-      document.fonts.load("700 100px Antonio"),
-      document.fonts.load("600 100px Antonio"),
       document.fonts.load("800 100px Poppins"),
       document.fonts.load("700 100px Poppins"),
       document.fonts.load("600 100px Poppins"),
+      document.fonts.load("500 100px Poppins"),
     ]);
     await document.fonts.ready;
   } catch {
     // Fonts fall back to system sans — the card still draws.
   }
-}
-
-function gradient165(ctx) {
-  const g = ctx.createLinearGradient(W * 0.37, 0, W * 0.63, H);
-  g.addColorStop(0, "#123a75");
-  g.addColorStop(0.72, "#0a1e45");
-  g.addColorStop(1, "#0a1e45");
-  return g;
-}
-
-function gradient170(ctx) {
-  const g = ctx.createLinearGradient(W * 0.42, 0, W * 0.58, H);
-  g.addColorStop(0, "#123a75");
-  g.addColorStop(1, "#0a1e45");
-  return g;
-}
-
-function stripGradient(ctx) {
-  const g = ctx.createLinearGradient(0, 0, 0, H);
-  g.addColorStop(0, "#3b82f6");
-  g.addColorStop(0.48, "#2563eb");
-  g.addColorStop(1, "#1e40af");
-  return g;
-}
-
-function pillGradient(ctx, x, w) {
-  const g = ctx.createLinearGradient(x, 0, x + w, 0);
-  g.addColorStop(0, "#3b82f6");
-  g.addColorStop(1, "#1e40af");
-  return g;
 }
 
 function roundRect(ctx, x, y, w, h, r) {
@@ -103,276 +45,216 @@ function roundRect(ctx, x, y, w, h, r) {
   ctx.closePath();
 }
 
-/** Vertical text reading bottom-to-top; (cx, yBottom) is its bottom end. */
-function drawVerticalText(ctx, text, cx, yBottom, font, color, letterSpacingPx) {
-  ctx.save();
-  ctx.font = font;
-  if ("letterSpacing" in ctx) ctx.letterSpacing = `${letterSpacingPx}px`;
-  const tw = ctx.measureText(text).width;
-  ctx.translate(cx, yBottom - tw / 2);
-  ctx.rotate(-Math.PI / 2);
-  ctx.textAlign = "left";
-  ctx.textBaseline = "middle";
-  ctx.fillStyle = color;
-  ctx.fillText(text, 0, 0);
-  ctx.restore();
-  return tw;
+function initialsOf(displayName) {
+  const parts = displayName.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "?";
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 }
 
-function drawLogoHeader(ctx, logo, x, y) {
-  const imgSize = 9.5 * U;
-  const gap = 2.2 * U;
-  ctx.font = `800 ${4.4 * U}px Poppins, sans-serif`;
-  const peaceW = ctx.measureText("peace").width;
-  ctx.font = `600 ${2.3 * U}px Poppins, sans-serif`;
-  const prodW = ctx.measureText("PRODUCTION").width;
-  const textW = Math.max(peaceW, prodW);
-  const totalW = imgSize + gap + textW;
-  const startX = x - totalW;
-  ctx.drawImage(logo, startX, y, imgSize, imgSize);
-  const tx = startX + imgSize + gap;
-  ctx.fillStyle = "#ffffff";
+function setTracking(ctx, px) {
+  if ("letterSpacing" in ctx) ctx.letterSpacing = `${px}px`;
+}
+
+function drawMicroLabels(ctx, left, right, color) {
+  ctx.font = `600 ${2.6 * U}px Poppins, sans-serif`;
+  setTracking(ctx, 0.14 * 2.6 * U);
+  ctx.fillStyle = color;
   ctx.textAlign = "left";
   ctx.textBaseline = "alphabetic";
-  ctx.font = `800 ${4.4 * U}px Poppins, sans-serif`;
-  ctx.fillText("peace", tx, y + 4.4 * U * 0.95);
-  ctx.font = `600 ${2.3 * U}px Poppins, sans-serif`;
-  if ("letterSpacing" in ctx) ctx.letterSpacing = `${0.26 * 2.3 * U}px`;
-  ctx.fillText("PRODUCTION", tx, y + 4.4 * U * 0.95 + 2.3 * U * 1.4);
-  if ("letterSpacing" in ctx) ctx.letterSpacing = "0px";
+  ctx.fillText(left.toUpperCase(), 5.5 * U, 5.5 * U + 2.6 * U);
+  ctx.textAlign = "right";
+  ctx.fillText(right.toUpperCase(), W - 5.5 * U, 5.5 * U + 2.6 * U);
+  ctx.textAlign = "left";
+  setTracking(ctx, 0);
 }
 
-function drawPhotoArea(ctx, photo, cutout, displayName) {
-  const areaX = 0.17 * W;
-  const areaW = 0.83 * W;
-  const areaBottom = H - 8 * U;
-  const areaH = 0.68 * H;
+/** Front photo area: pastel rounded rect + photo (or initials avatar). */
+function drawPhotoArea(ctx, photo, cutout, displayName, pastel) {
+  const x = 5.5 * U;
+  const y = 5.5 * U + 2.6 * U + 3.5 * U;
+  const w = W - 11 * U;
+  const h = 0.5 * H;
+  const r = 3.5 * U;
+  const g = ctx.createLinearGradient(x, y, x + w, y + h);
+  g.addColorStop(0, pastel.from);
+  g.addColorStop(1, pastel.to);
+  roundRect(ctx, x, y, w, h, r);
+  ctx.fillStyle = g;
+  ctx.fill();
+  ctx.save();
+  roundRect(ctx, x, y, w, h, r);
+  ctx.clip();
   if (photo) {
     const iw = photo.naturalWidth;
     const ih = photo.naturalHeight;
-    const scale = Math.min(areaW / iw, areaH / ih);
+    const scale = Math.min(w / iw, h / ih);
     const dw = iw * scale;
     const dh = ih * scale;
-    const dx = areaX + (areaW - dw) / 2;
-    const dy = areaBottom - dh;
-    ctx.save();
+    const dx = x + (w - dw) / 2;
+    const dy = y + h - dh;
     if (!cutout) ctx.filter = "grayscale(1) contrast(1.06)";
-    ctx.shadowColor = "rgba(4,12,32,0.55)";
-    ctx.shadowBlur = 18 * U * 0.1;
-    ctx.shadowOffsetY = 10 * U * 0.1;
     ctx.drawImage(photo, dx, dy, dw, dh);
+  } else {
+    const cr = 17 * U;
+    const cx = x + w / 2;
+    const cy = y + h - 8 * U - cr;
+    ctx.save();
+    ctx.shadowColor = "rgba(15,23,42,0.14)";
+    ctx.shadowBlur = 22 * U * 0.1;
+    ctx.shadowOffsetY = 10 * U * 0.1;
+    ctx.beginPath();
+    ctx.arc(cx, cy, cr, 0, Math.PI * 2);
+    ctx.fillStyle = "#ffffff";
+    ctx.fill();
     ctx.restore();
-    return;
+    ctx.fillStyle = "#374151";
+    ctx.font = `800 ${12 * U}px Poppins, sans-serif`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(initialsOf(displayName), cx, cy + U);
   }
-  // Initials avatar fallback.
-  const r = (47 * U) / 2;
-  const cx = areaX + areaW / 2;
-  const cy = areaBottom - 30 * U - r;
-  ctx.save();
-  ctx.shadowColor = "rgba(0,0,0,0.45)";
-  ctx.shadowBlur = 30 * U * 0.1;
-  ctx.shadowOffsetY = 14 * U * 0.1;
-  ctx.beginPath();
-  ctx.arc(cx, cy, r, 0, Math.PI * 2);
-  ctx.fillStyle = "#dbeafe";
-  ctx.fill();
   ctx.restore();
-  ctx.fillStyle = "#1d4ed8";
-  ctx.font = `800 ${16 * U}px Poppins, sans-serif`;
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  const parts = displayName.trim().split(/\s+/).filter(Boolean);
-  const initials =
-    parts.length === 0 ? "?" : parts.length === 1 ? parts[0].slice(0, 2).toUpperCase() : (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
-  ctx.fillText(initials, cx, cy + U);
+  return y + h;
 }
 
 function drawFrontCanvas(canvas, { name, roleLabel, staffId, photo, cutout }) {
   const ctx = canvas.getContext("2d");
   const displayName = (name || "").trim() || "Your Name";
   const longName = displayName.length > 14;
+  const num = `#${staffNumber(staffId)}`;
 
-  ctx.fillStyle = gradient165(ctx);
+  ctx.fillStyle = "#ffffff";
   ctx.fillRect(0, 0, W, H);
 
-  // Watermark: faint oversized white logo, top-right.
-  return whiteLogo().then((logo) => {
-    ctx.save();
-    ctx.globalAlpha = 0.08;
-    ctx.drawImage(logo, W - 65 * U + 14 * U, 7 * U, 65 * U, 65 * U);
-    ctx.restore();
+  drawMicroLabels(ctx, "Profile / Studio", num, "#9ca3af");
 
-    // Left strip + vertical role + ID.
-    ctx.fillStyle = stripGradient(ctx);
-    ctx.fillRect(0, 0, 0.17 * W, H);
-    drawVerticalText(
-      ctx, roleLabel.toUpperCase(), 0.085 * W, H / 2,
-      `600 ${7.6 * U}px Antonio, sans-serif`, "#ffffff", 0.22 * 7.6 * U
-    );
-    drawVerticalText(
-      ctx, staffId, 0.085 * W, H - 13 * U,
-      `600 ${2.7 * U}px Poppins, sans-serif`, "rgba(255,255,255,0.85)", 0.18 * 2.7 * U
-    );
+  const photoBottom = drawPhotoArea(ctx, photo, cutout, displayName, pastelFor(staffId));
 
-    // Header logo (top-right).
-    drawLogoHeader(ctx, logo, W - 5.5 * U, 5.5 * U);
+  // Bold dark name + grey role.
+  const nameSize = longName ? 6.4 * U : 8.4 * U;
+  const nameBaseline = photoBottom + 4 * U + nameSize;
+  ctx.font = `800 ${nameSize}px Poppins, sans-serif`;
+  ctx.fillStyle = "#111827";
+  ctx.textAlign = "left";
+  ctx.textBaseline = "alphabetic";
+  ctx.fillText(displayName, 5.5 * U, nameBaseline);
+  ctx.font = `500 ${3.6 * U}px Poppins, sans-serif`;
+  ctx.fillStyle = "#6b7280";
+  ctx.fillText(roleLabel, 5.5 * U, nameBaseline + 1.2 * U + 3.6 * U);
 
-    // Photo.
-    drawPhotoArea(ctx, photo, cutout, displayName);
-
-    // Bottom fade + name + role pill.
-    const fadeTop = H - 55 * U;
-    const fade = ctx.createLinearGradient(0, fadeTop, 0, H);
-    fade.addColorStop(0, "rgba(6,18,44,0)");
-    fade.addColorStop(0.58, "rgba(6,18,44,0.88)");
-    fade.addColorStop(1, "rgba(6,18,44,0.88)");
-    ctx.fillStyle = fade;
-    ctx.fillRect(0.17 * W, fadeTop, 0.83 * W, H - fadeTop);
-
-    const nameSize = longName ? 7.6 * U : 11 * U;
-    // Baseline: 14.5cqw bottom padding + pill (3 + 2x1.4) + 2.8cqw gap.
-    const nameY = H - 14.5 * U - (3 * U + 2 * 1.4 * U) - 2.8 * U;
-    ctx.save();
-    ctx.translate(0.17 * W + 0.83 * W / 2, nameY);
-    ctx.transform(1, 0, Math.tan((-6 * Math.PI) / 180), 1, 0, 0);
-    ctx.font = `700 ${nameSize}px Antonio, sans-serif`;
-    ctx.fillStyle = "#ffffff";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "alphabetic";
-    ctx.fillText(displayName.toUpperCase(), 0, 0);
-    ctx.restore();
-
-    // Role pill.
-    const pillFont = `600 ${3 * U}px Poppins, sans-serif`;
-    ctx.font = pillFont;
-    if ("letterSpacing" in ctx) ctx.letterSpacing = `${0.16 * 3 * U}px`;
-    const pillTextW = ctx.measureText(roleLabel.toUpperCase()).width;
-    if ("letterSpacing" in ctx) ctx.letterSpacing = "0px";
-    const pillW = pillTextW + 2 * 4.5 * U;
-    const pillH = 3 * U + 2 * 1.4 * U;
-    const pillX = 0.17 * W + (0.83 * W - pillW) / 2;
-    const pillY = H - 14.5 * U - pillH;
-    ctx.fillStyle = pillGradient(ctx, pillX, pillW);
-    roundRect(ctx, pillX, pillY, pillW, pillH, pillH / 2);
-    ctx.fill();
-    ctx.font = pillFont;
-    if ("letterSpacing" in ctx) ctx.letterSpacing = `${0.16 * 3 * U}px`;
-    ctx.fillStyle = "#ffffff";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText(roleLabel.toUpperCase(), pillX + pillW / 2, pillY + pillH / 2 + 0.3 * U);
-    if ("letterSpacing" in ctx) ctx.letterSpacing = "0px";
-    return canvas;
-  });
+  // Bottom row: VIEW PROFILE left, black dot right.
+  const footBaseline = H - 6 * U;
+  ctx.font = `600 ${2.6 * U}px Poppins, sans-serif`;
+  setTracking(ctx, 0.14 * 2.6 * U);
+  ctx.fillStyle = "#9ca3af";
+  ctx.fillText("View Profile".toUpperCase(), 5.5 * U, footBaseline);
+  setTracking(ctx, 0);
+  ctx.beginPath();
+  ctx.arc(W - 5.5 * U - 2 * U, footBaseline - 1 * U, 2 * U, 0, Math.PI * 2);
+  ctx.fillStyle = "#111827";
+  ctx.fill();
+  return canvas;
 }
 
-function drawBackCanvas(canvas, { staffId, qrModules }) {
-  const ctx = canvas.getContext("2d");
-  ctx.fillStyle = gradient170(ctx);
-  ctx.fillRect(0, 0, W, H);
-
-  return whiteLogo().then((logo) => {
-    // Header logo, top-left.
-    const imgSize = 9.5 * U;
-    const gap = 2.2 * U;
-    const lx = 8 * U;
-    const ly = 5.5 * U;
-    ctx.drawImage(logo, lx, ly, imgSize, imgSize);
-    ctx.fillStyle = "#ffffff";
-    ctx.textAlign = "left";
-    ctx.textBaseline = "alphabetic";
-    ctx.font = `800 ${4.4 * U}px Poppins, sans-serif`;
-    ctx.fillText("peace", lx + imgSize + gap, ly + 4.4 * U * 0.95);
-    ctx.font = `600 ${2.3 * U}px Poppins, sans-serif`;
-    if ("letterSpacing" in ctx) ctx.letterSpacing = `${0.26 * 2.3 * U}px`;
-    ctx.fillText("PRODUCTION", lx + imgSize + gap, ly + 4.4 * U * 0.95 + 2.3 * U * 1.4);
-    if ("letterSpacing" in ctx) ctx.letterSpacing = "0px";
-
-    // QR box.
-    const qrSize = 30 * U;
-    const qrX = (W - qrSize) / 2;
-    const qrY = 24 * U;
-    ctx.fillStyle = "#ffffff";
-    roundRect(ctx, qrX, qrY, qrSize, qrSize, 2.5 * U);
-    ctx.fill();
-    if (qrModules) {
-      const n = qrModules.length;
-      const quiet = 4;
-      const total = n + quiet * 2;
-      const pad = 2.2 * U;
-      const mod = (qrSize - pad * 2) / total;
-      ctx.fillStyle = "#141414";
-      for (let y = 0; y < n; y++) {
-        for (let x = 0; x < n; x++) {
-          if (qrModules[y][x]) {
-            ctx.fillRect(qrX + pad + (x + quiet) * mod, qrY + pad + (y + quiet) * mod, mod + 0.5, mod + 0.5);
-          }
-        }
+function drawQr(ctx, qrModules, x, y, size, pad) {
+  ctx.fillStyle = "#ffffff";
+  roundRect(ctx, x, y, size, size, 2.5 * U);
+  ctx.fill();
+  if (!qrModules) return;
+  const n = qrModules.length;
+  const quiet = 4;
+  const total = n + quiet * 2;
+  const mod = (size - pad * 2) / total;
+  ctx.fillStyle = "#141414";
+  for (let yy = 0; yy < n; yy++) {
+    for (let xx = 0; xx < n; xx++) {
+      if (qrModules[yy][xx]) {
+        ctx.fillRect(x + pad + (xx + quiet) * mod, y + pad + (yy + quiet) * mod, mod + 0.5, mod + 0.5);
       }
     }
+  }
+}
 
-    // VERIFY pill.
-    const verifyFont = `700 ${3.2 * U}px Poppins, sans-serif`;
-    ctx.font = verifyFont;
-    if ("letterSpacing" in ctx) ctx.letterSpacing = `${0.22 * 3.2 * U}px`;
-    const vTextW = ctx.measureText("VERIFY").width;
-    if ("letterSpacing" in ctx) ctx.letterSpacing = "0px";
-    const vW = vTextW + 2 * 6.5 * U;
-    const vH = 3.2 * U + 2 * 1.5 * U;
-    const vX = (W - vW) / 2;
-    const vY = qrY + qrSize + 3 * U;
-    ctx.fillStyle = pillGradient(ctx, vX, vW);
-    roundRect(ctx, vX, vY, vW, vH, vH / 2);
-    ctx.fill();
-    ctx.font = verifyFont;
-    if ("letterSpacing" in ctx) ctx.letterSpacing = `${0.22 * 3.2 * U}px`;
+function drawBackCanvas(canvas, { name, roleLabel, staffId, photo, cutout, qrModules }) {
+  const ctx = canvas.getContext("2d");
+  const displayName = (name || "").trim() || "Your Name";
+  const num = `#${staffNumber(staffId)}`;
+
+  // Soft pastel iridescent gradient (pink -> blue -> mint).
+  const bg = ctx.createLinearGradient(0, 0, W, H);
+  bg.addColorStop(0, "#fbcfe8");
+  bg.addColorStop(0.42, "#e0e7ff");
+  bg.addColorStop(0.58, "#c7d2fe");
+  bg.addColorStop(1, "#a7f3d0");
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, W, H);
+
+  drawMicroLabels(ctx, "Profile / ID", num, "#6b7280");
+
+  // Avatar + name + role.
+  const headTop = 5.5 * U + 2.6 * U + 5 * U;
+  const ar = 7 * U;
+  const acx = 6 * U + ar;
+  const acy = headTop + ar;
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(acx, acy, ar, 0, Math.PI * 2);
+  ctx.clip();
+  if (photo) {
+    // Cover-crop the photo into the circle (top-anchored).
+    const iw = photo.naturalWidth;
+    const ih = photo.naturalHeight;
+    const scale = Math.max((2 * ar) / iw, (2 * ar) / ih);
+    const dw = iw * scale;
+    const dh = ih * scale;
+    if (!cutout) ctx.filter = "grayscale(1) contrast(1.06)";
+    ctx.drawImage(photo, acx - dw / 2, acy - dh / 2, dw, dh);
+  } else {
     ctx.fillStyle = "#ffffff";
+    ctx.fillRect(acx - ar, acy - ar, 2 * ar, 2 * ar);
+    ctx.fillStyle = "#374151";
+    ctx.font = `800 ${5 * U}px Poppins, sans-serif`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText("VERIFY", vX + vW / 2, vY + vH / 2 + 0.3 * U);
-    if ("letterSpacing" in ctx) ctx.letterSpacing = "0px";
+    ctx.fillText(initialsOf(displayName), acx, acy + 0.5 * U);
+  }
+  ctx.restore();
 
-    // Terms.
-    let ty = vY + vH + 5 * U;
-    ctx.textAlign = "center";
-    ctx.font = `700 ${2.8 * U}px Poppins, sans-serif`;
-    if ("letterSpacing" in ctx) ctx.letterSpacing = `${0.18 * 2.8 * U}px`;
-    ctx.fillStyle = "#ffffff";
-    ctx.fillText("Terms & Conditions".toUpperCase(), W / 2, ty);
-    if ("letterSpacing" in ctx) ctx.letterSpacing = "0px";
-    ty += 2.8 * U * 1.6;
-    ctx.font = `${2.45 * U}px Poppins, sans-serif`;
-    ctx.textAlign = "left";
-    const lineH = 2.45 * U * 1.45;
-    const termsLeft = 8 * U;
-    const termsWidth = W - 16 * U;
-    const lines = [...CARD_TERMS, `ID ${staffId}.`];
-    for (const line of lines) {
-      ctx.fillStyle = "#bfdbfe";
-      ctx.fillText("•", termsLeft, ty);
-      ctx.fillStyle = "rgba(255,255,255,0.82)";
-      ctx.fillText(line, termsLeft + 3.2 * U, ty, termsWidth - 3.2 * U);
-      ty += lineH;
-    }
+  const tx = 6 * U + 2 * ar + 4 * U;
+  ctx.textAlign = "left";
+  ctx.textBaseline = "alphabetic";
+  ctx.font = `800 ${6.2 * U}px Poppins, sans-serif`;
+  ctx.fillStyle = "#111827";
+  ctx.fillText(displayName, tx, headTop + 6.2 * U);
+  ctx.font = `500 ${3.4 * U}px Poppins, sans-serif`;
+  ctx.fillStyle = "#4b5563";
+  ctx.fillText(roleLabel, tx, headTop + 6.2 * U + 0.8 * U + 3.4 * U);
 
-    // MEDIA band (bottom 29%).
-    const bandTop = H * 0.71;
-    const band = ctx.createLinearGradient(0, bandTop, 0, H);
-    band.addColorStop(0, "#3b82f6");
-    band.addColorStop(0.52, "#2563eb");
-    band.addColorStop(1, "#1e40af");
-    ctx.fillStyle = band;
-    ctx.fillRect(0, bandTop, W, H - bandTop);
-    ctx.fillStyle = "#ffffff";
-    ctx.textAlign = "center";
-    ctx.font = `700 ${25 * U}px Antonio, sans-serif`;
-    ctx.textBaseline = "middle";
-    ctx.fillText("MEDIA", W / 2, bandTop + (H - bandTop) / 2 - 1.8 * U);
-    ctx.font = `${2.8 * U}px Poppins, sans-serif`;
-    ctx.fillStyle = "rgba(255,255,255,0.88)";
-    ctx.fillText(CARD_SITE, W / 2, bandTop + (H - bandTop) / 2 + 25 * U * 0.42 + 1.8 * U);
-    return canvas;
+  // Details.
+  const detailsTop = headTop + 2 * ar + 6 * U;
+  ctx.font = `500 ${3.3 * U}px Poppins, sans-serif`;
+  ctx.fillStyle = "#374151";
+  const lineH = 3.3 * U * 1.9;
+  const details = [`Staff ID  ${staffId}`, "Peace Production", "Islamabad, Pakistan"];
+  details.forEach((line, i) => {
+    ctx.fillText(line, 6 * U, detailsTop + 3.3 * U + i * lineH);
   });
+
+  // Bottom: LET'S CONNECT + site (left), QR bottom-right.
+  const footBottom = H - 6 * U;
+  ctx.font = `500 ${3.2 * U}px Poppins, sans-serif`;
+  ctx.fillStyle = "#4b5563";
+  ctx.fillText(CARD_SITE, 6 * U, footBottom);
+  ctx.font = `700 ${2.8 * U}px Poppins, sans-serif`;
+  setTracking(ctx, 0.16 * 2.8 * U);
+  ctx.fillStyle = "#111827";
+  ctx.fillText("Let's Connect".toUpperCase(), 6 * U, footBottom - 3.2 * U - 1 * U - 2.8 * U);
+  setTracking(ctx, 0);
+
+  const qrSize = 27 * U;
+  drawQr(ctx, qrModules, W - 6 * U - qrSize, footBottom - qrSize, qrSize, 2 * U);
+  return canvas;
 }
 
 function makeCanvas() {
@@ -388,8 +270,8 @@ function makeCanvas() {
  */
 export async function downloadIdCardPdf({ name, roleLabel, staffId, photo, cutout, qrModules }) {
   await ensureFonts();
-  const front = await drawFrontCanvas(makeCanvas(), { name, roleLabel, staffId, photo, cutout });
-  const back = await drawBackCanvas(makeCanvas(), { staffId, qrModules });
+  const front = drawFrontCanvas(makeCanvas(), { name, roleLabel, staffId, photo, cutout });
+  const back = drawBackCanvas(makeCanvas(), { name, roleLabel, staffId, photo, cutout, qrModules });
   const doc = new jsPDF({ unit: "mm", format: [54, 86], orientation: "portrait" });
   doc.addImage(front.toDataURL("image/jpeg", 0.92), "JPEG", 0, 0, 54, 86);
   doc.addPage([54, 86], "portrait");

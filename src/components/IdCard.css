@@ -15,115 +15,44 @@
   inset: 0;
   border-radius: 18px;
   overflow: hidden;
-  box-shadow: 0 24px 44px rgba(6, 18, 44, 0.45);
-  color: #fff;
+  box-shadow: 0 18px 38px rgba(15, 23, 42, 0.16), 0 2px 8px rgba(15, 23, 42, 0.08);
   font-family: 'Poppins', 'Plus Jakarta Sans', system-ui, sans-serif;
   text-align: left;
 }
 
-/* ── front ── */
-.idc-front {
-  background: linear-gradient(165deg, #123a75, #0a1e45 72%);
-}
-
-.idc-strip {
-  position: absolute;
-  left: 0;
-  top: 0;
-  bottom: 0;
-  width: 17%;
-  z-index: 3;
-  background: linear-gradient(180deg, #3b82f6, #2563eb 48%, #1e40af);
+/* ── micro-label row (both faces) ── */
+.idc-micro {
   display: flex;
-  flex-direction: column;
-  align-items: center;
-}
-
-.idc-strip-role {
-  writing-mode: vertical-rl;
-  transform: rotate(180deg);
-  margin: auto;
-  font-family: 'Antonio', 'Plus Jakarta Sans', system-ui, sans-serif;
+  justify-content: space-between;
+  align-items: baseline;
+  font-size: 2.6cqw;
   font-weight: 600;
-  font-size: 7.6cqw;
-  letter-spacing: 0.22em;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
-  white-space: nowrap;
+  color: #9ca3af;
 }
 
-.idc-strip-id {
-  writing-mode: vertical-rl;
-  transform: rotate(180deg);
-  margin-bottom: 13cqw;
-  font-size: 2.7cqw;
-  letter-spacing: 0.18em;
-  color: rgba(255, 255, 255, 0.85);
-  white-space: nowrap;
+.idc-micro-dark {
+  color: #6b7280;
 }
 
-.idc-watermark {
-  position: absolute;
-  width: 65cqw;
-  height: 65cqw;
-  object-fit: contain;
-  right: -14cqw;
-  top: 7cqw;
-  opacity: 0.08;
-  filter: brightness(0) invert(1);
-  z-index: 1;
-  pointer-events: none;
-}
-
-.idc-logo {
-  position: absolute;
-  top: 5.5cqw;
-  right: 5.5cqw;
-  z-index: 4;
-  display: flex;
-  align-items: center;
-  gap: 2.2cqw;
-}
-
-.idc-logo img {
-  width: 9.5cqw;
-  height: 9.5cqw;
-  object-fit: contain;
-  filter: brightness(0) invert(1);
-}
-
-.idc-logo-text {
+/* ── front (sample: white card) ── */
+.idc-front {
+  background: #ffffff;
+  color: #111827;
   display: flex;
   flex-direction: column;
-  line-height: 0.95;
+  padding: 5.5cqw 5.5cqw 6cqw;
 }
 
-.idc-logo-name {
-  font-weight: 800;
-  font-size: 4.4cqw;
-}
-
-.idc-logo-sub {
-  font-weight: 600;
-  font-size: 2.3cqw;
-  letter-spacing: 0.26em;
-}
-
-.idc-logo-static {
-  position: static;
-  align-self: flex-start;
-}
-
-.idc-photo {
-  position: absolute;
-  left: 17%;
-  right: 0;
-  bottom: 8cqw;
-  height: 68%;
-  z-index: 2;
+.idc-photo-area {
+  margin-top: 3.5cqw;
+  flex: 0 0 50%;
+  border-radius: 3.5cqw;
+  overflow: hidden;
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  background: transparent;
 }
 
 .idc-photo-img {
@@ -134,88 +63,169 @@
 }
 
 .idc-segmented {
-  filter: grayscale(1) contrast(1.06) drop-shadow(0 10px 18px rgba(4, 12, 32, 0.55));
+  filter: grayscale(1) contrast(1.06);
 }
 
 .idc-cutout {
-  filter: drop-shadow(0 10px 18px rgba(4, 12, 32, 0.55));
+  filter: drop-shadow(0 8px 14px rgba(15, 23, 42, 0.18));
 }
 
 .idc-avatar {
-  width: 47cqw;
-  height: 47cqw;
+  width: 34cqw;
+  height: 34cqw;
   border-radius: 50%;
-  background: #dbeafe;
-  color: #1d4ed8;
+  background: #ffffff;
+  color: #374151;
   font-weight: 800;
-  font-size: 16cqw;
+  font-size: 12cqw;
   display: flex;
   align-items: center;
   justify-content: center;
-  margin-bottom: 30cqw;
-  box-shadow: 0 14px 30px rgba(0, 0, 0, 0.45);
-}
-
-.idc-front-bottom {
-  position: absolute;
-  left: 17%;
-  right: 0;
-  bottom: 0;
-  z-index: 5;
-  text-align: center;
-  padding: 20cqw 4cqw 14.5cqw;
-  background: linear-gradient(to bottom, transparent, rgba(6, 18, 44, 0.88) 58%);
+  margin-bottom: 8cqw;
+  box-shadow: 0 10px 22px rgba(15, 23, 42, 0.14);
 }
 
 .idc-name {
-  font-family: 'Antonio', 'Plus Jakarta Sans', system-ui, sans-serif;
-  font-weight: 700;
-  font-size: 11cqw;
-  line-height: 0.95;
-  text-transform: uppercase;
-  transform: skewX(-6deg);
+  margin-top: 4cqw;
+  font-weight: 800;
+  font-size: 8.4cqw;
+  line-height: 1.05;
+  color: #111827;
 }
 
 .idc-name-long {
-  font-size: 7.6cqw;
+  font-size: 6.4cqw;
 }
 
-.idc-role-pill {
-  display: inline-block;
-  margin-top: 2.8cqw;
-  background: linear-gradient(90deg, #3b82f6, #1e40af);
-  font-size: 3cqw;
+.idc-role {
+  margin-top: 1.2cqw;
+  font-size: 3.6cqw;
+  font-weight: 500;
+  color: #6b7280;
+}
+
+.idc-front-foot {
+  margin-top: auto;
+  padding-top: 4cqw;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 2.6cqw;
   font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #9ca3af;
+}
+
+.idc-dot {
+  width: 4cqw;
+  height: 4cqw;
+  border-radius: 50%;
+  background: #111827;
+  flex: none;
+}
+
+/* ── back (sample: soft pastel iridescent gradient) ── */
+.idc-back {
+  background: linear-gradient(135deg, #fbcfe8 0%, #e0e7ff 42%, #c7d2fe 58%, #a7f3d0 100%);
+  color: #1f2937;
+  display: flex;
+  flex-direction: column;
+  padding: 5.5cqw 6cqw 6cqw;
+}
+
+.idc-back-head {
+  margin-top: 5cqw;
+  display: flex;
+  align-items: center;
+  gap: 4cqw;
+}
+
+.idc-back-avatar,
+.idc-back-avatar-img {
+  width: 14cqw;
+  height: 14cqw;
+  border-radius: 50%;
+  flex: none;
+}
+
+.idc-back-avatar {
+  background: #ffffff;
+  color: #374151;
+  font-weight: 800;
+  font-size: 5cqw;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 6px 14px rgba(15, 23, 42, 0.14);
+}
+
+.idc-back-avatar-img {
+  object-fit: cover;
+  object-position: top center;
+  box-shadow: 0 6px 14px rgba(15, 23, 42, 0.14);
+}
+
+.idc-back-who {
+  min-width: 0;
+}
+
+.idc-back-name {
+  font-weight: 800;
+  font-size: 6.2cqw;
+  line-height: 1.1;
+  color: #111827;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.idc-back-role {
+  margin-top: 0.8cqw;
+  font-size: 3.4cqw;
+  font-weight: 500;
+  color: #4b5563;
+}
+
+.idc-back-details {
+  margin-top: 6cqw;
+  font-size: 3.3cqw;
+  font-weight: 500;
+  line-height: 1.9;
+  color: #374151;
+}
+
+.idc-back-foot {
+  margin-top: auto;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 4cqw;
+}
+
+.idc-connect-title {
+  font-size: 2.8cqw;
+  font-weight: 700;
   letter-spacing: 0.16em;
   text-transform: uppercase;
-  padding: 1.4cqw 4.5cqw;
-  border-radius: 99px;
+  color: #111827;
 }
 
-/* ── back ── */
-.idc-back {
-  background: linear-gradient(170deg, #123a75, #0a1e45);
-  display: flex;
-  flex-direction: column;
-}
-
-.idc-back-top {
-  flex: 1;
-  padding: 5.5cqw 8cqw 2cqw;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  min-height: 0;
+.idc-connect-site {
+  margin-top: 1cqw;
+  font-size: 3.2cqw;
+  font-weight: 500;
+  color: #4b5563;
 }
 
 .idc-qrbox {
-  width: 30cqw;
+  width: 27cqw;
   aspect-ratio: 1;
   background: #fff;
   border-radius: 2.5cqw;
-  padding: 2.2cqw;
-  margin-top: 9cqw;
+  padding: 2cqw;
   flex: none;
+  box-shadow: 0 6px 16px rgba(15, 23, 42, 0.12);
 }
 
 .idc-qr-svg {
@@ -233,75 +243,6 @@
   color: #999;
   font-size: 4cqw;
   font-weight: 700;
-}
-
-.idc-verify-pill {
-  margin-top: 3cqw;
-  background: linear-gradient(90deg, #3b82f6, #1e40af);
-  font-size: 3.2cqw;
-  font-weight: 700;
-  letter-spacing: 0.22em;
-  text-transform: uppercase;
-  padding: 1.5cqw 6.5cqw;
-  border-radius: 99px;
-}
-
-.idc-terms {
-  margin-top: 4cqw;
-  width: 100%;
-}
-
-.idc-terms-title {
-  font-size: 2.8cqw;
-  font-weight: 700;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-  text-align: center;
-  margin-bottom: 1.5cqw;
-}
-
-.idc-terms ul {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  font-size: 2.45cqw;
-  line-height: 1.45;
-  color: rgba(255, 255, 255, 0.82);
-}
-
-.idc-terms li {
-  padding-left: 3.2cqw;
-  position: relative;
-}
-
-.idc-terms li::before {
-  content: "•";
-  position: absolute;
-  left: 0;
-  color: #bfdbfe;
-}
-
-.idc-band {
-  height: 29%;
-  flex: none;
-  background: linear-gradient(180deg, #3b82f6, #2563eb 52%, #1e40af);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-}
-
-.idc-band-media {
-  font-family: 'Antonio', 'Plus Jakarta Sans', system-ui, sans-serif;
-  font-weight: 700;
-  font-size: 25cqw;
-  line-height: 0.85;
-}
-
-.idc-band-site {
-  font-size: 2.8cqw;
-  color: rgba(255, 255, 255, 0.88);
-  margin-top: 1.8cqw;
 }
 
 /* ── hanging display — like the "Meet the people" reference ──

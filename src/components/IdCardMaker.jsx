@@ -318,7 +318,14 @@ export default function IdCardMaker() {
                     </div>
                     <div className="idc-face idc-face-back">
                       <IdCardScene className="idc-scene-fill">
-                        <IdCardBack staffId={displayId} qrModules={qrModules} />
+                        <IdCardBack
+                          name={displayName || DEFAULT_CARD_NAME}
+                          roleLabel={roleLabel}
+                          staffId={displayId}
+                          photo={photo?.dataUrl || null}
+                          cutout={!!photo?.cutout}
+                          qrModules={qrModules}
+                        />
                       </IdCardScene>
                     </div>
                   </div>
@@ -329,7 +336,7 @@ export default function IdCardMaker() {
             <p className="idc-hint">Hover to shimmer · Click / tap to flip</p>
           </div>
           <p className={`text-xs ${dark ? "text-slate-500" : "text-slate-400"}`}>
-            {flipped ? "Back — QR and Terms" : "Front"}
+            {flipped ? "Back — Profile & QR" : "Front"}
           </p>
           <button
             type="button"

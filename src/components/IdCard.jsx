@@ -1,10 +1,17 @@
-import { CARD_TERMS, CARD_SITE, initialsFor } from "../config/idCards.js";
-import { PEACE_LOGO_DATA_URI } from "../lib/peaceLogo.js";
+import { CARD_SITE, initialsFor, pastelFor, staffNumber } from "../config/idCards.js";
 import "./IdCard.css";
 
 /**
- * Staff ID card — front + back, copied from the
- * "Peace Staff — ID Cards Preview" artifact.
+ * Staff ID card — front + back, matching the video sample
+ * ("Meet the people" hanging cards).
+ *
+ * FRONT: white card, micro-labels ("PROFILE / STUDIO" left, "#1000"
+ * right), big photo area on a soft pastel backdrop, bold dark name,
+ * grey role, bottom row "VIEW PROFILE" + black dot.
+ *
+ * BACK: soft pastel iridescent gradient, "PROFILE / ID" label,
+ * avatar + name + role, small details, "LET'S CONNECT" + site,
+ * QR code bottom-right. No MEDIA band, no terms.
  *
  * All inner sizes use container-query units (cqw = 1% of card width);
  * the .idc-scene wrapper sets container-type: inline-size.
@@ -13,25 +20,19 @@ import "./IdCard.css";
 export function IdCardFront({ name, roleLabel, staffId, photo, cutout }) {
   const displayName = (name || "").trim() || "Your Name";
   const longName = displayName.length > 14;
+  const pastel = pastelFor(staffId);
   return (
     <div className="idc-card idc-front">
-      {/* left vertical strip */}
-      <div className="idc-strip">
-        <span className="idc-strip-role">{roleLabel}</span>
-        <span className="idc-strip-id">{staffId}</span>
+      {/* micro-labels */}
+      <div className="idc-micro">
+        <span>Profile / Studio</span>
+        <span>#{staffNumber(staffId)}</span>
       </div>
-      {/* faint oversized logo watermark, top-right */}
-      <img className="idc-watermark" src={PEACE_LOGO_DATA_URI} alt="" aria-hidden="true" />
-      {/* header logo */}
-      <div className="idc-logo">
-        <img src={PEACE_LOGO_DATA_URI} alt="Peace Production" />
-        <span className="idc-logo-text">
-          <span className="idc-logo-name">peace</span>
-          <span className="idc-logo-sub">PRODUCTION</span>
-        </span>
-      </div>
-      {/* photo area */}
-      <div className="idc-photo">
+      {/* photo area on a soft pastel backdrop */}
+      <div
+        className="idc-photo-area"
+        style={{ background: `linear-gradient(150deg, ${pastel.from}, ${pastel.to})` }}
+      >
         {photo ? (
           <img
             src={photo}
@@ -42,43 +43,54 @@ export function IdCardFront({ name, roleLabel, staffId, photo, cutout }) {
           <div className="idc-avatar">{initialsFor(displayName)}</div>
         )}
       </div>
-      {/* name + role pill */}
-      <div className="idc-front-bottom">
-        <div className={`idc-name ${longName ? "idc-name-long" : ""}`}>{displayName}</div>
-        <span className="idc-role-pill">{roleLabel}</span>
+      {/* name + role */}
+      <div className={`idc-name ${longName ? "idc-name-long" : ""}`}>{displayName}</div>
+      <div className="idc-role">{roleLabel}</div>
+      {/* bottom row */}
+      <div className="idc-front-foot">
+        <span>View Profile</span>
+        <span className="idc-dot" aria-hidden="true" />
       </div>
     </div>
   );
 }
 
-export function IdCardBack({ staffId, qrModules }) {
+export function IdCardBack({ name, roleLabel, staffId, photo, qrModules }) {
+  const displayName = (name || "").trim() || "Your Name";
   return (
     <div className="idc-card idc-back">
-      <div className="idc-back-top">
-        <div className="idc-logo idc-logo-static">
-          <img src={PEACE_LOGO_DATA_URI} alt="Peace Production" />
-          <span className="idc-logo-text">
-            <span className="idc-logo-name">peace</span>
-            <span className="idc-logo-sub">PRODUCTION</span>
-          </span>
+      {/* micro-labels */}
+      <div className="idc-micro idc-micro-dark">
+        <span>Profile / ID</span>
+        <span>#{staffNumber(staffId)}</span>
+      </div>
+      {/* avatar + name + role */}
+      <div className="idc-back-head">
+        {photo ? (
+          <img src={photo} alt="" aria-hidden="true" className="idc-back-avatar-img" />
+        ) : (
+          <div className="idc-back-avatar">{initialsFor(displayName)}</div>
+        )}
+        <div className="idc-back-who">
+          <div className="idc-back-name">{displayName}</div>
+          <div className="idc-back-role">{roleLabel}</div>
+        </div>
+      </div>
+      {/* details */}
+      <div className="idc-back-details">
+        <div>Staff ID&nbsp;&nbsp;{staffId}</div>
+        <div>Peace Production</div>
+        <div>Islamabad, Pakistan</div>
+      </div>
+      {/* connect + QR bottom-right */}
+      <div className="idc-back-foot">
+        <div className="idc-connect">
+          <div className="idc-connect-title">Let&rsquo;s Connect</div>
+          <div className="idc-connect-site">{CARD_SITE}</div>
         </div>
         <div className="idc-qrbox">
           {qrModules ? <QrSvg modules={qrModules} /> : <div className="idc-qr-empty">QR</div>}
         </div>
-        <span className="idc-verify-pill">VERIFY</span>
-        <div className="idc-terms">
-          <div className="idc-terms-title">Terms &amp; Conditions</div>
-          <ul>
-            {CARD_TERMS.map((t) => (
-              <li key={t}>{t}</li>
-            ))}
-            <li>ID {staffId}.</li>
-          </ul>
-        </div>
-      </div>
-      <div className="idc-band">
-        <div className="idc-band-media">MEDIA</div>
-        <div className="idc-band-site">{CARD_SITE}</div>
       </div>
     </div>
   );
