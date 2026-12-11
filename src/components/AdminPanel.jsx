@@ -604,6 +604,11 @@ function BrandingAdmin() {
   // "Apna Card Banao". Saved straight to workspace_settings.
   const [liveRoles, setLiveRoles] = useState(branding.idCardRolesLive || ["developer"]);
   const [rolesError, setRolesError] = useState("");
+  // ID-card tab visibility (admin-only): whether the "My ID Card" tab
+  // shows in the sidebar at all. Hidden by default; the admin turns it
+  // on here. Saved straight to workspace_settings.
+  const [tabVisible, setTabVisible] = useState(!!branding.idCardTabVisible);
+  const [tabError, setTabError] = useState("");
 
   // keep the fields in sync when branding changes remotely
   useEffect(() => {
@@ -611,7 +616,8 @@ function BrandingAdmin() {
     if (branding.themeCustomPrimary) setCustomPrimary(branding.themeCustomPrimary);
     if (branding.themeCustomAccent) setCustomAccent(branding.themeCustomAccent);
     setLiveRoles(branding.idCardRolesLive || ["developer"]);
-  }, [branding.eventName, branding.themeCustomPrimary, branding.themeCustomAccent, branding.idCardRolesLive]);
+    setTabVisible(!!branding.idCardTabVisible);
+  }, [branding.eventName, branding.themeCustomPrimary, branding.themeCustomAccent, branding.idCardRolesLive, branding.idCardTabVisible]);
 
   const save = async (patch) => {
     setBusy(true); setError("");
@@ -829,6 +835,43 @@ function BrandingAdmin() {
         </div>
         <p className={`text-[11px] mt-3 ${dark ? "text-slate-500" : "text-slate-400"}`}>
           Live now: {liveRoles.map((k) => CARD_ROLES.find((r) => r.key === k)?.label || k).join(", ") || "—"}
+        </p>
+      </div>
+
+      {/* ID Card tab visibility */}
+      <div className="glass rounded-3xl p-6 mb-4">
+        <h3 className={`font-bold mb-1 ${dark ? "text-white" : "text-slate-900"}`}>ID Card tab</h3>
+        <p className={`text-xs mb-4 ${dark ? "text-slate-400" : "text-slate-500"}`}>
+          The “My ID Card” tab is hidden from everyone — staff and admin alike — until you show it here. Click again to hide it. Only an admin can change this.
+        </p>
+        {tabError && (
+          <div className="mb-4 text-sm font-medium px-4 py-3 rounded-2xl bg-rose-500/10 text-rose-500 border border-rose-500/20">{tabError}</div>
+        )}
+        <button
+          type="button"
+          disabled={busy}
+          onClick={async () => {
+            const next = !tabVisible;
+            setTabError("");
+            setBusy(true);
+            try {
+              const res = await updateBranding({ idCardTabVisible: next });
+              if (!res.ok) setTabError(res.error);
+              else setTabVisible(next);
+            } finally { setBusy(false); }
+          }}
+          className={`px-4 py-2.5 rounded-xl text-sm font-semibold border transition ${
+            tabVisible
+              ? "border-transparent text-white accent-gradient-bg"
+              : dark ? "border-white/10 text-slate-300 hover:bg-white/5" : "border-slate-200 text-slate-600 hover:bg-slate-50"
+          }`}
+        >
+          {tabVisible ? "Hide ID Card Tab" : "Show ID Card Tab"}
+        </button>
+        <p className={`text-[11px] mt-3 ${dark ? "text-slate-500" : "text-slate-400"}`}>
+          {tabVisible
+            ? "The ID Card tab is currently visible to everyone."
+            : "The ID Card tab is currently hidden from everyone."}
         </p>
       </div>
     </Section>

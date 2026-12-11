@@ -129,6 +129,10 @@ function mapBranding(s) {
     // workspace_settings.id_card_roles_live (see supabase/id-card-roles.sql).
     // Null/empty until that file has run → Developer only.
     idCardRolesLive: parseLiveRoles(s.id_card_roles_live),
+    // ID-card tab visibility: workspace_settings.id_card_tab_visible
+    // (see supabase/id-card-tab-visibility.sql). Null/false until that
+    // file has run → the "My ID Card" tab is hidden from everyone.
+    idCardTabVisible: !!s.id_card_tab_visible,
   };
 }
 
@@ -158,7 +162,7 @@ function mapApproval(a) {
   };
 }
 
-const DEFAULT_BRANDING = { logoUrl: PEACE_LOGO_DATA_URI, themeMode: "dark", themeAccent: "cobalt", themeCustomPrimary: null, themeCustomAccent: null, forceTheme: false, eventName: "", idCardRolesLive: ["developer"] };
+const DEFAULT_BRANDING = { logoUrl: PEACE_LOGO_DATA_URI, themeMode: "dark", themeAccent: "cobalt", themeCustomPrimary: null, themeCustomAccent: null, forceTheme: false, eventName: "", idCardRolesLive: ["developer"], idCardTabVisible: false };
 
 const SELECTED_PROJECT_KEY = "peace-selected-project"; // per-device project picker stays local
 
@@ -520,6 +524,11 @@ export function AppProvider({ children }) {
     if (patch.idCardRolesLive !== undefined) {
       db.id_card_roles_live = (patch.idCardRolesLive || ["developer"]).join(",");
     }
+    // ID-card tab visibility lives in id-card-tab-visibility.sql — same
+    // deal: before that file has run, the column does not exist yet.
+    if (patch.idCardTabVisible !== undefined) {
+      db.id_card_tab_visible = !!patch.idCardTabVisible;
+    }
     db.updated_by = me.id;
     db.updated_at = new Date().toISOString();
     const { error } = await supabase.from("workspace_settings").update(db).eq("id", 1);
@@ -529,6 +538,9 @@ export function AppProvider({ children }) {
       // column the message mentions, so the admin knows which to run.
       if (/id_card_roles_live/.test(msg)) {
         return { ok: false, error: "ID-card roles aren't available yet — run supabase/id-card-roles.sql in Supabase first, then try again." };
+      }
+      if (/id_card_tab_visible/.test(msg)) {
+        return { ok: false, error: "The ID Card tab setting isn't available yet — run supabase/id-card-tab-visibility.sql in Supabase first, then try again." };
       }
       if (error.code === "PGRST204" || /theme_custom_(primary|accent)/.test(msg)) {
         return { ok: false, error: "Custom colors aren't available yet — run supabase/theme-colors.sql in Supabase first, then try again." };
@@ -544,6 +556,7 @@ export function AppProvider({ children }) {
       ...(patch.themeCustomAccent !== undefined ? { themeCustomAccent: patch.themeCustomAccent } : {}),
       ...(patch.eventName !== undefined ? { eventName: patch.eventName } : {}),
       ...(patch.idCardRolesLive !== undefined ? { idCardRolesLive: patch.idCardRolesLive } : {}),
+      ...(patch.idCardTabVisible !== undefined ? { idCardTabVisible: patch.idCardTabVisible } : {}),
     }));
     return { ok: true };
   };

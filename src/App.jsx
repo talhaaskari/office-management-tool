@@ -22,7 +22,7 @@ import VerifyPage from "./components/VerifyPage.jsx";
 import IdCardMaker from "./components/IdCardMaker.jsx";
 
 function Dashboard() {
-  const { theme, can } = useApp();
+  const { theme, can, branding } = useApp();
   const dark = theme.mode === "dark";
   const [view, setView] = useState("home");
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -48,7 +48,9 @@ function Dashboard() {
       case "schedule": return <Schedule />;
       case "suggestions": return <SuggestionBox />;
       case "report": return <DailyReport />;
-      case "idcard": return <IdCardMaker />;
+      // The ID Card tab is hidden until the admin turns it on — if the
+      // view is somehow active while hidden, fall back to home instead.
+      case "idcard": return branding.idCardTabVisible ? <IdCardMaker /> : <StudioHome setView={setView} />;
       default:
         if (view.startsWith("admin-")) {
           const perm = ADMIN_VIEW_PERMS[view];
