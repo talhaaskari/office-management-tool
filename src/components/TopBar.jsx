@@ -4,9 +4,11 @@ import {
   FileText, LogOut,
 } from "lucide-react";
 import { BRAND, ROLE_LABELS } from "../config/brand.js";
-import { formatStaffId } from "../config/idCards.js";
+import { CARD_ROLES, formatStaffId } from "../config/idCards.js";
+import { matchJobTitle } from "../config/jobs.js";
 import { useApp } from "../store/AppContext.jsx";
 import { LogoMark } from "./LoginScreen.jsx";
+import { IdCardFront, IdCardScene } from "./IdCard.jsx";
 import { Modal, Field, inputCls, PrimaryButton } from "./ui.jsx";
 import { formatDateTime } from "../lib/dates.js";
 
@@ -199,11 +201,16 @@ function ProfileMenu({ open, onClose, onReport }) {
   );
 }
 
-/* ------------------------- hanging ID badge ------------------------- */
-/* Mini ID card hanging from a lanyard next to the profile picture.
-   It sways gently like it's hanging, and on click it swings down and
-   then opens the ID Card section. Shown only when the admin has turned
-   the ID Card on (branding.idCardTabVisible). */
+/* ------------------------- hanging ID card ------------------------- */
+/* The REAL ID card front hanging from a lanyard next to the profile
+   picture — same design as the card in the "Make Your Card" section
+   (Dark Navy Blue scheme, strip, logo, photo/initials, name + role
+   pill), just scaled down to hang from the top bar. It sways gently
+   like it's hanging, and on click it swings down and then opens the
+   ID Card section. Shown only when the admin has turned the ID Card
+   on (branding.idCardTabVisible). The member's photo isn't stored
+   on the profile, so the card shows the initials avatar until they
+   upload a photo in the section — same as the section card. */
 function HangingIdBadge({ onOpen }) {
   const { currentUser } = useApp();
   const [swinging, setSwinging] = useState(false);
@@ -215,6 +222,10 @@ function HangingIdBadge({ onOpen }) {
   if (!currentUser) return null;
 
   const staffId = typeof currentUser.staffId === "number" ? formatStaffId(currentUser.staffId) : "PS-…";
+  // same role label as the section card: profile job title -> card role
+  const jobKey = matchJobTitle(currentUser?.title);
+  const cardRole = CARD_ROLES.find((r) => r.key === jobKey);
+  const roleLabel = cardRole?.label || (currentUser?.title || "").trim() || "—";
 
   const handleClick = () => {
     if (swinging) return;
@@ -232,6 +243,8 @@ function HangingIdBadge({ onOpen }) {
     setTilt({ rx: -py * 8, ry: px * 10 });
   };
 
+  const hovering = hovered && !reduceMotion;
+
   return (
     <button
       type="button"
@@ -244,29 +257,29 @@ function HangingIdBadge({ onOpen }) {
       className="relative hidden sm:flex flex-col items-center self-start shrink-0 cursor-pointer"
       style={{ perspective: "500px" }}
     >
-      <span className={`${swinging ? "anim-id-drop" : hovered && !reduceMotion ? "anim-id-sway-fast" : "anim-id-sway"} flex flex-col items-center will-change-transform`}>
+      <span className={`${swinging ? "anim-id-drop" : hovering ? "anim-id-sway-fast" : "anim-id-sway"} flex flex-col items-center will-change-transform`}>
         {/* lanyard strap */}
         <span className="w-1 h-3.5 rounded-b bg-gradient-to-b from-slate-400 to-slate-500" />
         {/* clip */}
         <span className="w-2.5 h-2.5 -mt-0.5 rounded-full bg-slate-400 ring-1 ring-white/50" />
-        {/* mini card — Dark Navy Blue scheme, same as the real ID card */}
+        {/* the real card front, scaled down — same design as the section card */}
         <span
-          className={`mt-0.5 w-[108px] rounded-xl px-2 py-2 text-white ${hovered && !reduceMotion ? "shadow-[0_12px_30px_rgba(59,130,246,.5)] ring-1 ring-[#60a5fa]" : "shadow-lg"}`}
+          className="mt-0.5 will-change-transform"
           style={{
-            background: "linear-gradient(160deg,#123a75,#0a1e45)",
-            transform: `perspective(500px) rotateX(${tilt.rx}deg) rotateY(${tilt.ry}deg) scale(${hovered && !reduceMotion ? 1.08 : 1}) translateY(${hovered && !reduceMotion ? -2 : 0}px)`,
-            transition: "transform .15s ease-out, box-shadow .15s ease-out",
+            transform: `perspective(500px) rotateX(${tilt.rx}deg) rotateY(${tilt.ry}deg) scale(${hovering ? 1.08 : 1}) translateY(${hovering ? -2 : 0}px)`,
+            transition: "transform .15s ease-out, filter .15s ease-out",
+            filter: hovering ? "drop-shadow(0 14px 22px rgba(59,130,246,.55))" : undefined,
           }}
         >
-          <span className="flex items-center gap-1.5">
-            <span className="w-7 h-7 rounded-lg bg-[#dbeafe] text-[#1d4ed8] flex items-center justify-center text-[13px] font-extrabold shrink-0">
-              {currentUser.name.charAt(0)}
-            </span>
-            <span className="min-w-0">
-              <span className="block text-[12px] font-bold leading-tight truncate">{currentUser.name.split(" ")[0]}</span>
-              <span className="block text-[9px] font-mono font-semibold tracking-wide text-[#bfdbfe]">{staffId}</span>
-            </span>
-          </span>
+          <IdCardScene className="idc-scene-topbar">
+            <IdCardFront
+              name={currentUser.name}
+              roleLabel={roleLabel}
+              staffId={staffId}
+              photo={null}
+              cutout={false}
+            />
+          </IdCardScene>
         </span>
       </span>
     </button>

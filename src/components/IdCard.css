@@ -309,6 +309,13 @@
    pendulum (pivot at the wire), shimmers on hover and flips in 3D
    on click/tap to show the back. */
 
+/* TopBar hanging card — the REAL card front, scaled down to hang
+   from the top bar. Same design as the section card, just smaller
+   (104px wide, so the name/role/ID stay readable). */
+.idc-scene.idc-scene-topbar {
+  width: 104px;
+}
+
 .idc-hanger {
   display: flex;
   flex-direction: column;
