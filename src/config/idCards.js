@@ -2,7 +2,7 @@
  * ID CARD CONFIG — "Make Your Card" (staff ID cards).
  *
  * Design + flow copied from the "Peace Staff — ID Cards Preview"
- * artifact: deep purple gradient, purple-to-blue strip, MEDIA band,
+ * artifact: dark navy blue gradient, blue strip, MEDIA band,
  * QR verify payload, 54x86 mm card, 2-page PDF.
  *
  * Roles: only Developer is live by default. The admin can enable more

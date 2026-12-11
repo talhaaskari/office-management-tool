@@ -65,31 +65,31 @@ async function ensureFonts() {
 
 function gradient165(ctx) {
   const g = ctx.createLinearGradient(W * 0.37, 0, W * 0.63, H);
-  g.addColorStop(0, "#3d1478");
-  g.addColorStop(0.72, "#2a0a54");
-  g.addColorStop(1, "#2a0a54");
+  g.addColorStop(0, "#123a75");
+  g.addColorStop(0.72, "#0a1e45");
+  g.addColorStop(1, "#0a1e45");
   return g;
 }
 
 function gradient170(ctx) {
   const g = ctx.createLinearGradient(W * 0.42, 0, W * 0.58, H);
-  g.addColorStop(0, "#3d1478");
-  g.addColorStop(1, "#2a0a54");
+  g.addColorStop(0, "#123a75");
+  g.addColorStop(1, "#0a1e45");
   return g;
 }
 
 function stripGradient(ctx) {
   const g = ctx.createLinearGradient(0, 0, 0, H);
-  g.addColorStop(0, "#8336c2");
-  g.addColorStop(0.48, "#5b21b6");
-  g.addColorStop(1, "#1e34c8");
+  g.addColorStop(0, "#3b82f6");
+  g.addColorStop(0.48, "#2563eb");
+  g.addColorStop(1, "#1e40af");
   return g;
 }
 
 function pillGradient(ctx, x, w) {
   const g = ctx.createLinearGradient(x, 0, x + w, 0);
-  g.addColorStop(0, "#7e2fb8");
-  g.addColorStop(1, "#1e34c8");
+  g.addColorStop(0, "#3b82f6");
+  g.addColorStop(1, "#1e40af");
   return g;
 }
 
@@ -157,7 +157,7 @@ function drawPhotoArea(ctx, photo, cutout, displayName) {
     const dy = areaBottom - dh;
     ctx.save();
     if (!cutout) ctx.filter = "grayscale(1) contrast(1.06)";
-    ctx.shadowColor = "rgba(10,2,30,0.55)";
+    ctx.shadowColor = "rgba(4,12,32,0.55)";
     ctx.shadowBlur = 18 * U * 0.1;
     ctx.shadowOffsetY = 10 * U * 0.1;
     ctx.drawImage(photo, dx, dy, dw, dh);
@@ -174,10 +174,10 @@ function drawPhotoArea(ctx, photo, cutout, displayName) {
   ctx.shadowOffsetY = 14 * U * 0.1;
   ctx.beginPath();
   ctx.arc(cx, cy, r, 0, Math.PI * 2);
-  ctx.fillStyle = "#ede9fe";
+  ctx.fillStyle = "#dbeafe";
   ctx.fill();
   ctx.restore();
-  ctx.fillStyle = "#5b21b6";
+  ctx.fillStyle = "#1d4ed8";
   ctx.font = `800 ${16 * U}px Poppins, sans-serif`;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
@@ -223,9 +223,9 @@ function drawFrontCanvas(canvas, { name, roleLabel, staffId, photo, cutout }) {
     // Bottom fade + name + role pill.
     const fadeTop = H - 55 * U;
     const fade = ctx.createLinearGradient(0, fadeTop, 0, H);
-    fade.addColorStop(0, "rgba(22,6,48,0)");
-    fade.addColorStop(0.58, "rgba(22,6,48,0.88)");
-    fade.addColorStop(1, "rgba(22,6,48,0.88)");
+    fade.addColorStop(0, "rgba(6,18,44,0)");
+    fade.addColorStop(0.58, "rgba(6,18,44,0.88)");
+    fade.addColorStop(1, "rgba(6,18,44,0.88)");
     ctx.fillStyle = fade;
     ctx.fillRect(0.17 * W, fadeTop, 0.83 * W, H - fadeTop);
 
@@ -348,7 +348,7 @@ function drawBackCanvas(canvas, { staffId, qrModules }) {
     const termsWidth = W - 16 * U;
     const lines = [...CARD_TERMS, `ID ${staffId}.`];
     for (const line of lines) {
-      ctx.fillStyle = "#c4b5fd";
+      ctx.fillStyle = "#bfdbfe";
       ctx.fillText("•", termsLeft, ty);
       ctx.fillStyle = "rgba(255,255,255,0.82)";
       ctx.fillText(line, termsLeft + 3.2 * U, ty, termsWidth - 3.2 * U);
@@ -358,9 +358,9 @@ function drawBackCanvas(canvas, { staffId, qrModules }) {
     // MEDIA band (bottom 29%).
     const bandTop = H * 0.71;
     const band = ctx.createLinearGradient(0, bandTop, 0, H);
-    band.addColorStop(0, "#8336c2");
-    band.addColorStop(0.52, "#5b21b6");
-    band.addColorStop(1, "#1e34c8");
+    band.addColorStop(0, "#3b82f6");
+    band.addColorStop(0.52, "#2563eb");
+    band.addColorStop(1, "#1e40af");
     ctx.fillStyle = band;
     ctx.fillRect(0, bandTop, W, H - bandTop);
     ctx.fillStyle = "#ffffff";
