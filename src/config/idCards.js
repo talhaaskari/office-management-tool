@@ -1,5 +1,5 @@
 /**
- * ID CARD CONFIG — "Apna Card Banao" (staff ID cards).
+ * ID CARD CONFIG — "Make Your Card" (staff ID cards).
  *
  * Design + flow copied from the "Peace Staff — ID Cards Preview"
  * artifact: deep purple gradient, purple-to-blue strip, MEDIA band,
@@ -8,8 +8,9 @@
  * Roles: only Developer is live by default. The admin can enable more
  * roles from Branding & Theme ("ID Cards — live roles"); the list is
  * stored in workspace_settings.id_card_roles_live (see
- * supabase/id-card-roles.sql). Until that SQL has run, the list stays
- * Developer-only and the admin panel says so plainly.
+ * supabase/id-card-roles.sql). Until that SQL has run, the admin's
+ * choice is kept on their own device (localStorage) and applies there;
+ * running the SQL makes it apply for everyone.
  */
 
 export const CARD_W_MM = 54;
@@ -37,7 +38,7 @@ export const CARD_ROLES = [
 
 export const DEFAULT_LIVE_ROLES = ["developer"];
 
-export const DEFAULT_CARD_NAME = "Apna Naam";
+export const DEFAULT_CARD_NAME = "Your Name";
 export const DEFAULT_CARD_ROLE = "developer";
 export const DEFAULT_CARD_ID = "PS-1000";
 

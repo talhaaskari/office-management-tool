@@ -8,8 +8,10 @@
 -- The admin turns it on with the "Show ID Card Tab" button in
 -- Branding & Theme. The app reads it with the rest of the
 -- branding row and syncs it live to every device.
--- Until this file has run, the tab stays hidden and the admin
--- panel says plainly that this file is missing — nothing breaks.
+-- Running this file makes the setting apply for everyone. Until
+-- then, the admin's choice is kept on their own device only
+-- (localStorage) and the admin panel says so plainly — nothing
+-- breaks and no error is shown.
 
 alter table workspace_settings
   add column if not exists id_card_tab_visible boolean default false;

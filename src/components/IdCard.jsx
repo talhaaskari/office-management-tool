@@ -11,7 +11,7 @@ import "./IdCard.css";
  * `qrModules` is a 2D boolean array from lib/qrCode.js.
  */
 export function IdCardFront({ name, roleLabel, staffId, photo, cutout }) {
-  const displayName = (name || "").trim() || "Apna Naam";
+  const displayName = (name || "").trim() || "Your Name";
   const longName = displayName.length > 14;
   return (
     <div className="idc-card idc-front">

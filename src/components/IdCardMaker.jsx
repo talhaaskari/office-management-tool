@@ -14,7 +14,7 @@ import { processIdPhoto, PHOTO_BG_FAILED_MESSAGE } from "../lib/idCardPhoto.js";
 import { downloadIdCardPdf } from "../lib/idCardPdf.js";
 
 /**
- * "Apna Card Banao" — staff make their own ID card.
+ * "Make Your Card" — staff make their own ID card.
  *
  * Only ONE input: the photo upload. Everything else comes from the
  * member's own profile (filled at sign-up / approval) — name, job
@@ -43,6 +43,7 @@ export default function IdCardMaker() {
   const [photoImg, setPhotoImg] = useState(null); // loaded Image for the PDF
   const [photoBusy, setPhotoBusy] = useState(false);
   const [photoMsg, setPhotoMsg] = useState("");
+  const [photoMsgError, setPhotoMsgError] = useState(false);
   const [flipped, setFlipped] = useState(false);
   const [pdfBusy, setPdfBusy] = useState(false);
   const [status, setStatus] = useState("");
@@ -103,27 +104,30 @@ export default function IdCardMaker() {
     e.target.value = "";
     if (!file) return;
     setPhotoBusy(true);
-    setPhotoMsg("Background remove ho raha hai…");
+    setPhotoMsg("Removing background…");
+    setPhotoMsgError(false);
     setStatus("");
     try {
       const result = await processIdPhoto(file);
       const img = await new Promise((resolve, reject) => {
         const im = new Image();
         im.onload = () => resolve(im);
-        im.onerror = () => reject(new Error("Photo load nahi ho saki."));
+        im.onerror = () => reject(new Error("Photo couldn't be loaded."));
         im.src = result.dataUrl;
       });
       setPhoto(result);
       setPhotoImg(img);
+      setPhotoMsgError(false);
       setPhotoMsg(
         result.cutout
-          ? "Photo lag gayi — background ke baghair wali jaisi thi waisi hi. Card aur PDF tayyar hain."
-          : "Photo lag gayi — background remove kar diya gaya. Card aur PDF tayyar hain."
+          ? "Photo added — a transparent photo is used exactly as it is. Your card and PDF are ready."
+          : "Photo added — background removed. Your card and PDF are ready."
       );
     } catch (err) {
       setPhoto(null);
       setPhotoImg(null);
       setPhotoMsg(err?.message || PHOTO_BG_FAILED_MESSAGE);
+      setPhotoMsgError(true);
     } finally {
       setPhotoBusy(false);
     }
@@ -133,24 +137,25 @@ export default function IdCardMaker() {
     setPhoto(null);
     setPhotoImg(null);
     setPhotoMsg("");
+    setPhotoMsgError(false);
     setStatus("");
   };
 
   const pdfBlockReason =
     !displayName
-      ? "Profile me naam nahi hai — admin se naam add karwao, phir card banao."
+      ? "Your profile has no name — ask the admin to add your name, then make your card."
       : !roleIsLive
-        ? `Tumhara role (${roleLabel}) abhi Coming Soon hai — jab admin role live karega to PDF download ho jayegi.`
+        ? `Your role (${roleLabel}) is Coming Soon — you'll be able to download the PDF once the admin makes this role live.`
         : !photo
-          ? "Pehle apni pic upload karo — phir card aur PDF tayyar ho jayenge."
+          ? "Upload your photo first — then your card and PDF will be ready."
           : !qrModules
-            ? "QR nahi ban saka — dobara try karo."
+            ? "The QR code couldn't be created — please try again."
             : "";
   const pdfReady = !pdfBlockReason && !pdfBusy;
 
   const onDownloadPdf = async () => {
     if (!pdfReady) {
-      setStatus(pdfBlockReason || "PDF abhi tayyar nahi hai.");
+      setStatus(pdfBlockReason || "The PDF isn't ready yet.");
       return;
     }
     setPdfBusy(true);
@@ -164,11 +169,11 @@ export default function IdCardMaker() {
         cutout: !!photo?.cutout,
         qrModules,
       });
-      setStatus("PDF download ho gaya — front pehle page par hai, back doosre page par.");
+      setStatus("PDF downloaded — front on the first page, back on the second.");
       pushToast("ID card PDF downloaded");
     } catch (err) {
       console.error("PDF failed:", err);
-      setStatus("PDF nahi ban saka. Dobara try karo.");
+      setStatus("The PDF couldn't be created. Please try again.");
     } finally {
       setPdfBusy(false);
     }
@@ -185,9 +190,9 @@ export default function IdCardMaker() {
   return (
     <div>
       <div className="mb-5">
-        <h2 className={`text-xl font-extrabold ${dark ? "text-white" : "text-slate-900"}`}>Apna Card Banao</h2>
+        <h2 className={`text-xl font-extrabold ${dark ? "text-white" : "text-slate-900"}`}>Make Your Card</h2>
         <p className={`text-sm ${dark ? "text-slate-400" : "text-slate-500"}`}>
-          Sirf apni pic upload karo — naam, role aur ID tumhari profile se khud bhar jayenge, card aur PDF foran tayyar ho jayenge.
+          Just upload your photo — your name, role and ID will fill in automatically from your profile, and your card and PDF will be ready right away.
         </p>
       </div>
 
@@ -197,7 +202,7 @@ export default function IdCardMaker() {
           {/* auto-filled from the member's own profile */}
           <div className={`rounded-2xl border px-4 py-3 mb-5 text-sm ${dark ? "border-white/10 bg-white/5" : "border-slate-200 bg-slate-50"}`}>
             <div className="flex items-center justify-between gap-3 py-1">
-              <span className={`text-[11px] font-bold uppercase tracking-wider ${dark ? "text-slate-500" : "text-slate-400"}`}>Naam</span>
+              <span className={`text-[11px] font-bold uppercase tracking-wider ${dark ? "text-slate-500" : "text-slate-400"}`}>Name</span>
               <span className={`font-bold ${dark ? "text-white" : "text-slate-900"}`}>{displayName || "—"}</span>
             </div>
             <div className="flex items-center justify-between gap-3 py-1">
@@ -216,21 +221,21 @@ export default function IdCardMaker() {
             <div className="flex items-center justify-between gap-3 py-1">
               <span className={`text-[11px] font-bold uppercase tracking-wider ${dark ? "text-slate-500" : "text-slate-400"}`}>Staff ID</span>
               <span className={`font-bold font-mono ${dark ? "text-white" : "text-slate-900"}`}>
-                {staffIdBusy ? "ID assign ho rahi hai…" : displayId}
+                {staffIdBusy ? "Assigning ID…" : displayId}
               </span>
             </div>
             {!staffIdSaved && staffIdNum != null && (
               <p className={`text-xs mt-2 ${dark ? "text-amber-400" : "text-amber-600"}`}>
-                Ye ID abhi save nahi hui — supabase/id-card-ids.sql chalane ke baad dobara kholo to yehi ID save ho jayegi.
+                This ID isn't saved yet — run supabase/id-card-ids.sql, then reopen this page and the same ID will be saved.
               </p>
             )}
             <p className={`text-xs mt-2 ${dark ? "text-slate-500" : "text-slate-400"}`}>
-              Ye details tumhari profile se aayi hain — badalni hon to admin se kaho.
+              These details come from your profile — ask the admin to change them.
             </p>
           </div>
 
           <label className={`block text-[11px] font-bold uppercase tracking-wider mb-2 ${dark ? "text-slate-500" : "text-slate-400"}`}>
-            Pic upload karo
+            Upload your photo
           </label>
           <div className="flex gap-2 flex-wrap items-center">
             <button
@@ -239,7 +244,7 @@ export default function IdCardMaker() {
               disabled={photoBusy}
               className="px-4 py-2.5 rounded-xl text-sm font-semibold accent-gradient-bg text-white flex items-center gap-2 disabled:opacity-50"
             >
-              <Upload size={15} /> {photoBusy ? "Background remove ho raha hai…" : photo ? "Doosri pic lagao" : "Pic chuno"}
+              <Upload size={15} /> {photoBusy ? "Removing background…" : photo ? "Upload another photo" : "Choose a photo"}
             </button>
             {photo && (
               <button
@@ -247,16 +252,16 @@ export default function IdCardMaker() {
                 onClick={removePhoto}
                 className={`px-4 py-2.5 rounded-xl text-sm font-semibold border ${dark ? "border-white/10 text-slate-300 hover:bg-white/5" : "border-slate-200 text-slate-600 hover:bg-slate-50"}`}
               >
-                Pic hatao
+                Remove photo
               </button>
             )}
             <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={onPhotoFile} />
           </div>
           <p className={`text-xs mt-2 ${dark ? "text-slate-500" : "text-slate-400"}`}>
-            Background ke baghair wali transparent PNG jaisi hai waisi hi lagegi. Aam photo ka background khud remove ho jayega — na hate to pic nahi lagegi.
+            A transparent PNG will be used exactly as it is. For a regular photo, the background will be removed automatically — if it can't be removed, the photo won't be placed.
           </p>
           {photoMsg && (
-            <p className={`text-sm font-medium mt-3 ${photoMsg.startsWith("Is pic") ? "text-rose-500" : "text-emerald-500"}`}>{photoMsg}</p>
+            <p className={`text-sm font-medium mt-3 ${photoMsgError ? "text-rose-500" : "text-emerald-500"}`}>{photoMsg}</p>
           )}
 
           <div className="flex gap-2 flex-wrap mt-5">
@@ -265,7 +270,7 @@ export default function IdCardMaker() {
               onClick={() => setFlipped((f) => !f)}
               className={`px-4 py-2.5 rounded-xl text-sm font-semibold border flex items-center gap-2 ${dark ? "border-white/10 text-slate-200 hover:bg-white/5" : "border-slate-200 text-slate-700 hover:bg-slate-50"}`}
             >
-              <RotateCw size={15} /> {flipped ? "Front dekho" : "Back dekho"}
+              <RotateCw size={15} /> {flipped ? "View front" : "View back"}
             </button>
             <button
               type="button"
@@ -273,14 +278,14 @@ export default function IdCardMaker() {
               disabled={!pdfReady}
               className="px-4 py-2.5 rounded-xl text-sm font-semibold accent-gradient-bg text-white flex items-center gap-2 disabled:opacity-50"
             >
-              <Download size={15} /> {pdfBusy ? "PDF ban raha hai…" : "PDF download karo"}
+              <Download size={15} /> {pdfBusy ? "Creating PDF…" : "Download PDF"}
             </button>
           </div>
           {pdfBlockReason && (
             <p className={`text-sm font-medium mt-3 ${dark ? "text-amber-400" : "text-amber-600"}`}>{pdfBlockReason}</p>
           )}
           {status && (
-            <p className={`text-sm font-medium mt-3 ${status.startsWith("PDF download ho gaya") ? "text-emerald-500" : "text-rose-500"}`}>{status}</p>
+            <p className={`text-sm font-medium mt-3 ${status.startsWith("PDF downloaded") ? "text-emerald-500" : "text-rose-500"}`}>{status}</p>
           )}
         </div>
 
@@ -296,14 +301,14 @@ export default function IdCardMaker() {
             </IdCardScene>
           </div>
           <p className={`text-xs ${dark ? "text-slate-500" : "text-slate-400"}`}>
-            {flipped ? "Back — QR aur Terms" : "Front"} · Card par click karke bhi flip kar sakte ho
+            {flipped ? "Back — QR and Terms" : "Front"} · You can also flip the card by clicking it
           </p>
           <button
             type="button"
             onClick={() => setFlipped((f) => !f)}
             className={`text-sm font-semibold underline underline-offset-4 ${dark ? "text-slate-300" : "text-slate-600"}`}
           >
-            {flipped ? "Front dekho" : "Back dekho"}
+            {flipped ? "View front" : "View back"}
           </button>
         </div>
       </div>

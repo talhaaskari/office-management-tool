@@ -601,7 +601,7 @@ function BrandingAdmin() {
   const [customAccent, setCustomAccent] = useState(branding.themeCustomAccent || "#6366f1");
   const [customError, setCustomError] = useState("");
   // ID-card live roles (admin-only): which roles members can pick in
-  // "Apna Card Banao". Saved straight to workspace_settings.
+  // "Make Your Card". Saved straight to workspace_settings.
   const [liveRoles, setLiveRoles] = useState(branding.idCardRolesLive || ["developer"]);
   const [rolesError, setRolesError] = useState("");
   // ID-card tab visibility (admin-only): whether the "My ID Card" tab
@@ -795,10 +795,13 @@ function BrandingAdmin() {
       <div className="glass rounded-3xl p-6 mb-4">
         <h3 className={`font-bold mb-1 ${dark ? "text-white" : "text-slate-900"}`}>ID Cards — live roles</h3>
         <p className={`text-xs mb-4 ${dark ? "text-slate-400" : "text-slate-500"}`}>
-          Which roles members can pick in “Apna Card Banao”. Only live roles can make a card — the rest show “Coming Soon”. Members can never turn a role on themselves.
+          Which roles members can pick in “Make Your Card”. Only live roles can make a card — the rest show “Coming Soon”. Members can never turn a role on themselves.
         </p>
         {rolesError && (
           <div className="mb-4 text-sm font-medium px-4 py-3 rounded-2xl bg-rose-500/10 text-rose-500 border border-rose-500/20">{rolesError}</div>
+        )}
+        {branding.idCardRolesLocalOnly && (
+          <div className="mb-4 text-sm font-medium px-4 py-3 rounded-2xl bg-amber-500/10 text-amber-600 border border-amber-500/20">Saved on this device only — run supabase/id-card-roles.sql in Supabase to apply it for everyone.</div>
         )}
         <div className="flex gap-2 flex-wrap">
           {CARD_ROLES.map((r) => {
@@ -846,6 +849,9 @@ function BrandingAdmin() {
         </p>
         {tabError && (
           <div className="mb-4 text-sm font-medium px-4 py-3 rounded-2xl bg-rose-500/10 text-rose-500 border border-rose-500/20">{tabError}</div>
+        )}
+        {branding.idCardTabLocalOnly && (
+          <div className="mb-4 text-sm font-medium px-4 py-3 rounded-2xl bg-amber-500/10 text-amber-600 border border-amber-500/20">Saved on this device only — run supabase/id-card-tab-visibility.sql in Supabase to apply it for everyone.</div>
         )}
         <button
           type="button"

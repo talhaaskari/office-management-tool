@@ -24,7 +24,7 @@ function loadImage(src) {
   return new Promise((resolve, reject) => {
     const img = new Image();
     img.onload = () => resolve(img);
-    img.onerror = () => reject(new Error("Logo load nahi ho saka."));
+    img.onerror = () => reject(new Error("Logo couldn't be loaded."));
     img.src = src;
   });
 }
@@ -189,7 +189,7 @@ function drawPhotoArea(ctx, photo, cutout, displayName) {
 
 function drawFrontCanvas(canvas, { name, roleLabel, staffId, photo, cutout }) {
   const ctx = canvas.getContext("2d");
-  const displayName = (name || "").trim() || "Apna Naam";
+  const displayName = (name || "").trim() || "Your Name";
   const longName = displayName.length > 14;
 
   ctx.fillStyle = gradient165(ctx);

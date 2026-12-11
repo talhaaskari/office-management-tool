@@ -15,13 +15,13 @@ const SELFIE_SEGMENTATION_BASE =
   "https://cdn.jsdelivr.net/npm/@mediapipe/selfie_segmentation@0.1.1675465747/";
 
 export const PHOTO_BG_FAILED_MESSAGE =
-  "Is pic ka background remove nahi ho saka, is liye pic nahi lagi. Saaf pic try karo jis me chehra camera ki taraf ho, ya background ke baghair wali transparent PNG upload karo.";
+  "The background of this photo couldn't be removed, so the photo wasn't placed. Try a clear photo with your face towards the camera, or upload a transparent PNG with no background.";
 
 function loadImage(src) {
   return new Promise((resolve, reject) => {
     const img = new Image();
     img.onload = () => resolve(img);
-    img.onerror = () => reject(new Error("Photo load nahi ho saki."));
+    img.onerror = () => reject(new Error("Photo couldn't be loaded."));
     img.src = src;
   });
 }
@@ -307,7 +307,7 @@ export async function processIdPhoto(file) {
   const dataUrl = await new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(reader.result);
-    reader.onerror = () => reject(new Error("Photo parhi nahi ja saki."));
+    reader.onerror = () => reject(new Error("Photo couldn't be read."));
     reader.readAsDataURL(file);
   });
   const img = await loadImage(dataUrl);

@@ -127,22 +127,66 @@ function mapBranding(s) {
     eventName: s.event_name || "",
     // ID-card live roles: comma-separated job keys in
     // workspace_settings.id_card_roles_live (see supabase/id-card-roles.sql).
-    // Null/empty until that file has run → Developer only.
-    idCardRolesLive: parseLiveRoles(s.id_card_roles_live),
+    // No DB value yet (column missing or empty) → the admin's last
+    // choice on THIS device (localStorage) applies, else Developer only.
+    // The DB value always wins when it exists.
+    idCardRolesLive: parseLiveRolesOrNull(s.id_card_roles_live) || readLocalRoles() || ["developer"],
+    idCardRolesLocalOnly: !s.id_card_roles_live && readLocalRoles() != null,
     // ID-card tab visibility: workspace_settings.id_card_tab_visible
-    // (see supabase/id-card-tab-visibility.sql). Null/false until that
-    // file has run → the "My ID Card" tab is hidden from everyone.
-    idCardTabVisible: !!s.id_card_tab_visible,
+    // (see supabase/id-card-tab-visibility.sql). Same deal as roles:
+    // missing column → this device's saved choice, else hidden.
+    idCardTabVisible: s.id_card_tab_visible !== undefined && s.id_card_tab_visible !== null
+      ? !!s.id_card_tab_visible
+      : (readLocalTab() ?? false),
+    idCardTabLocalOnly: (s.id_card_tab_visible === undefined || s.id_card_tab_visible === null) && readLocalTab() != null,
   };
 }
 
-/** "developer,hr" → ["developer", "hr"]; empty/unknown → ["developer"]. */
-function parseLiveRoles(raw) {
+/** "developer,hr" → ["developer", "hr"]; empty → null (no DB value yet). */
+function parseLiveRolesOrNull(raw) {
   const list = String(raw || "")
     .split(",")
     .map((x) => x.trim().toLowerCase())
     .filter(Boolean);
-  return list.length ? list : ["developer"];
+  return list.length ? list : null;
+}
+
+/* ---- ID-card settings without their SQL files: device-local fallback ----
+   The live-roles list and the tab flag live in workspace_settings
+   columns (id_card_roles_live, id_card_tab_visible). Until their SQL
+   files have run, those columns don't exist and a save would fail with
+   a scary "run the SQL file" error. Instead the admin's choice is
+   saved in this browser (localStorage) and applied on this device —
+   the DB value always wins when it exists, so running the SQL later
+   takes over cleanly. */
+const ID_CARD_ROLES_LOCAL_KEY = "peace-id-card-roles-live";
+const ID_CARD_TAB_LOCAL_KEY = "peace-id-card-tab-visible";
+
+function readLocalRoles() {
+  try {
+    const list = JSON.parse(localStorage.getItem(ID_CARD_ROLES_LOCAL_KEY) || "null");
+    if (!Array.isArray(list) || !list.length) return null;
+    const clean = list.map((x) => String(x).trim().toLowerCase()).filter(Boolean);
+    return clean.length ? clean : null;
+  } catch { return null; }
+}
+function writeLocalRoles(list) {
+  try { localStorage.setItem(ID_CARD_ROLES_LOCAL_KEY, JSON.stringify(list)); } catch { /* private mode — ignore */ }
+}
+function clearLocalRoles() {
+  try { localStorage.removeItem(ID_CARD_ROLES_LOCAL_KEY); } catch { /* ignore */ }
+}
+function readLocalTab() {
+  try {
+    const v = localStorage.getItem(ID_CARD_TAB_LOCAL_KEY);
+    return v === "true" ? true : v === "false" ? false : null;
+  } catch { return null; }
+}
+function writeLocalTab(value) {
+  try { localStorage.setItem(ID_CARD_TAB_LOCAL_KEY, value ? "true" : "false"); } catch { /* ignore */ }
+}
+function clearLocalTab() {
+  try { localStorage.removeItem(ID_CARD_TAB_LOCAL_KEY); } catch { /* ignore */ }
 }
 
 function mapApproval(a) {
@@ -162,7 +206,7 @@ function mapApproval(a) {
   };
 }
 
-const DEFAULT_BRANDING = { logoUrl: PEACE_LOGO_DATA_URI, themeMode: "dark", themeAccent: "cobalt", themeCustomPrimary: null, themeCustomAccent: null, forceTheme: false, eventName: "", idCardRolesLive: ["developer"], idCardTabVisible: false };
+const DEFAULT_BRANDING = { logoUrl: PEACE_LOGO_DATA_URI, themeMode: "dark", themeAccent: "cobalt", themeCustomPrimary: null, themeCustomAccent: null, forceTheme: false, eventName: "", idCardRolesLive: ["developer"], idCardRolesLocalOnly: false, idCardTabVisible: false, idCardTabLocalOnly: false };
 
 const SELECTED_PROJECT_KEY = "peace-selected-project"; // per-device project picker stays local
 
@@ -518,34 +562,53 @@ export function AppProvider({ children }) {
     if (patch.themeCustomPrimary !== undefined) db.theme_custom_primary = patch.themeCustomPrimary;
     if (patch.themeCustomAccent !== undefined) db.theme_custom_accent = patch.themeCustomAccent;
     if (patch.eventName !== undefined) db.event_name = patch.eventName || null;
-    // ID-card live roles live in id-card-roles.sql — before that file has
-    // run, PostgREST rejects the unknown column (PGRST204). Say so plainly
-    // instead of crashing or pretending the save worked.
+    // ID-card live roles + tab visibility live in their own columns
+    // (id-card-roles.sql, id-card-tab-visibility.sql). If a column
+    // doesn't exist yet, PostgREST rejects the whole update (PGRST204).
+    // Instead of a scary error, that setting falls back to this device
+    // (localStorage) and the rest of the update still goes through —
+    // running the SQL later makes the setting apply everywhere.
     if (patch.idCardRolesLive !== undefined) {
       db.id_card_roles_live = (patch.idCardRolesLive || ["developer"]).join(",");
     }
-    // ID-card tab visibility lives in id-card-tab-visibility.sql — same
-    // deal: before that file has run, the column does not exist yet.
     if (patch.idCardTabVisible !== undefined) {
       db.id_card_tab_visible = !!patch.idCardTabVisible;
     }
     db.updated_by = me.id;
     db.updated_at = new Date().toISOString();
-    const { error } = await supabase.from("workspace_settings").update(db).eq("id", 1);
+    let { error } = await supabase.from("workspace_settings").update(db).eq("id", 1);
+    const localOnly = [];
     if (error) {
       const msg = error.message || "";
-      // PGRST204 means an unknown column — name the SQL file for the
-      // column the message mentions, so the admin knows which to run.
-      if (/id_card_roles_live/.test(msg)) {
-        return { ok: false, error: "ID-card roles aren't available yet — run supabase/id-card-roles.sql in Supabase first, then try again." };
+      if (/id_card_roles_live/.test(msg)) { delete db.id_card_roles_live; localOnly.push("roles"); }
+      if (/id_card_tab_visible/.test(msg)) { delete db.id_card_tab_visible; localOnly.push("tab"); }
+    }
+    if (localOnly.length) {
+      // Retry without the missing columns so the rest of the save lands.
+      const retry = await supabase.from("workspace_settings").update(db).eq("id", 1);
+      if (retry.error) {
+        const retryMsg = retry.error.message || "";
+        if (retry.error.code === "PGRST204" || /theme_custom_(primary|accent)/.test(retryMsg)) {
+          return { ok: false, error: "Custom colors aren't available yet — run supabase/theme-colors.sql in Supabase first, then try again." };
+        }
+        return { ok: false, error: retryMsg || "Couldn't save. Please try again." };
       }
-      if (/id_card_tab_visible/.test(msg)) {
-        return { ok: false, error: "The ID Card tab setting isn't available yet — run supabase/id-card-tab-visibility.sql in Supabase first, then try again." };
-      }
+      error = null;
+    }
+    if (error) {
+      const msg = error.message || "";
       if (error.code === "PGRST204" || /theme_custom_(primary|accent)/.test(msg)) {
         return { ok: false, error: "Custom colors aren't available yet — run supabase/theme-colors.sql in Supabase first, then try again." };
       }
       return { ok: false, error: msg };
+    }
+    if (patch.idCardRolesLive !== undefined) {
+      if (localOnly.includes("roles")) writeLocalRoles(patch.idCardRolesLive);
+      else clearLocalRoles();
+    }
+    if (patch.idCardTabVisible !== undefined) {
+      if (localOnly.includes("tab")) writeLocalTab(!!patch.idCardTabVisible);
+      else clearLocalTab();
     }
     setBranding((b) => ({
       ...b,
@@ -555,10 +618,10 @@ export function AppProvider({ children }) {
       ...(patch.themeCustomPrimary !== undefined ? { themeCustomPrimary: patch.themeCustomPrimary } : {}),
       ...(patch.themeCustomAccent !== undefined ? { themeCustomAccent: patch.themeCustomAccent } : {}),
       ...(patch.eventName !== undefined ? { eventName: patch.eventName } : {}),
-      ...(patch.idCardRolesLive !== undefined ? { idCardRolesLive: patch.idCardRolesLive } : {}),
-      ...(patch.idCardTabVisible !== undefined ? { idCardTabVisible: patch.idCardTabVisible } : {}),
+      ...(patch.idCardRolesLive !== undefined ? { idCardRolesLive: patch.idCardRolesLive, idCardRolesLocalOnly: localOnly.includes("roles") } : {}),
+      ...(patch.idCardTabVisible !== undefined ? { idCardTabVisible: patch.idCardTabVisible, idCardTabLocalOnly: localOnly.includes("tab") } : {}),
     }));
-    return { ok: true };
+    return localOnly.length ? { ok: true, localOnly } : { ok: true };
   };
 
   const uploadLogo = async (file) => {
