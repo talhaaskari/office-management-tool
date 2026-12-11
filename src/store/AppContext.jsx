@@ -19,6 +19,7 @@ function mapProfile(p) {
     role: p.role,
     email: p.email,
     phone: p.phone || "",
+    staffId: typeof p.staff_id === "number" ? p.staff_id : null,
     permissions: p.permissions ?? null,
     mustChangePassword: !!p.must_change_password,
     createdAt: toMillis(p.created_at),
@@ -255,6 +256,47 @@ export function AppProvider({ children }) {
   const loadProfile = async (authUserId) => {
     const { data } = await supabase.from("profiles").select("*").eq("id", authUserId).single();
     return mapProfile(data);
+  };
+
+  // Staff ID for "My ID Card": kept if the member already has one,
+  // otherwise the next number = highest existing staff_id + 1, minimum
+  // 1000 (first new card is PS-1000). Saved to the member's own
+  // profile row so the number stays stable; the unique index on
+  // profiles.staff_id (supabase/id-card-ids.sql) stops two members
+  // getting the same number — on a clash we retry with the next one.
+  // If the column doesn't exist yet (SQL not run) or the save fails,
+  // the computed number is still returned for this session, with
+  // saved: false, so the card preview keeps working.
+  const ensureStaffId = async () => {
+    const me = currentUserRef.current;
+    if (!me) return { id: null, saved: false };
+    if (typeof me.staffId === "number") return { id: me.staffId, saved: true };
+    const nums = users.map((u) => u.staffId).filter((n) => typeof n === "number");
+    let next = nums.length ? Math.max(...nums) + 1 : 1000;
+    next = Math.max(next, 1000);
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const candidate = next + attempt;
+      const { error } = await supabase
+        .from("profiles")
+        .update({ staff_id: candidate })
+        .eq("id", me.id)
+        .is("staff_id", null);
+      if (error) {
+        // 23505 = unique clash (someone else took this number first).
+        if (error.code === "23505") continue;
+        return { id: candidate, saved: false };
+      }
+      // Re-read to confirm the save landed (0 rows matched means the
+      // member already had an ID assigned meanwhile — use that one).
+      const { data } = await supabase.from("profiles").select("staff_id").eq("id", me.id).single();
+      const saved = typeof data?.staff_id === "number" ? data.staff_id : null;
+      if (saved != null) {
+        setCurrentUser((prev) => (prev ? { ...prev, staffId: saved } : prev));
+        setUsers((prev) => prev.map((u) => (u.id === me.id ? { ...u, staffId: saved } : u)));
+        return { id: saved, saved: true };
+      }
+    }
+    return { id: next, saved: false };
   };
 
   // Signed in with Google but no staff profile yet: read the approval
@@ -999,6 +1041,7 @@ export function AppProvider({ children }) {
     signInWithGoogle, submitApprovalDetails, logout, can,
     approveRequest, rejectRequest, loadPendingApprovals,
     removeUser, updateUserRole, updateUserPermissions, updateUserDetails,
+    ensureStaffId,
     addTask, updateTask, deleteTask, addNote,
     addAnnouncement, deleteAnnouncement,
     markAnnouncementRead, markAllRead,

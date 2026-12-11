@@ -39,7 +39,17 @@ export const DEFAULT_LIVE_ROLES = ["developer"];
 
 export const DEFAULT_CARD_NAME = "Apna Naam";
 export const DEFAULT_CARD_ROLE = "developer";
-export const DEFAULT_CARD_ID = "PS-000";
+export const DEFAULT_CARD_ID = "PS-1000";
+
+/** Staff ID numbers start here: the first newly assigned card is PS-1000. */
+export const STAFF_ID_START = 1000;
+
+/** Display form of a staff ID number, e.g. 1000 -> "PS-1000". */
+export function formatStaffId(n) {
+  const num = Number(n);
+  if (!Number.isFinite(num)) return "—";
+  return `PS-${String(Math.trunc(num)).padStart(3, "0")}`;
+}
 
 /** Back-card terms, verbatim from the preview (4th line is dynamic). */
 export const CARD_TERMS = [
