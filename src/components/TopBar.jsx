@@ -4,6 +4,7 @@ import {
   FileText, LogOut,
 } from "lucide-react";
 import { BRAND, ROLE_LABELS } from "../config/brand.js";
+import { formatStaffId } from "../config/idCards.js";
 import { useApp } from "../store/AppContext.jsx";
 import { LogoMark } from "./LoginScreen.jsx";
 import { Modal, Field, inputCls, PrimaryButton } from "./ui.jsx";
@@ -206,41 +207,64 @@ function ProfileMenu({ open, onClose, onReport }) {
 function HangingIdBadge({ onOpen }) {
   const { currentUser } = useApp();
   const [swinging, setSwinging] = useState(false);
+  const [hovered, setHovered] = useState(false);
+  const [tilt, setTilt] = useState({ rx: 0, ry: 0 });
+  const reduceMotion = typeof window !== "undefined"
+    && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   if (!currentUser) return null;
+
+  const staffId = typeof currentUser.staffId === "number" ? formatStaffId(currentUser.staffId) : "PS-…";
 
   const handleClick = () => {
     if (swinging) return;
     setSwinging(true);
     // let the swing play out, then open the ID Card section
-    setTimeout(() => { onOpen(); setSwinging(false); }, 850);
+    setTimeout(() => { onOpen(); setSwinging(false); }, 950);
+  };
+
+  // tilt the card toward the cursor — instant, no delay (off for reduced motion)
+  const handleMove = (e) => {
+    if (reduceMotion) return;
+    const r = e.currentTarget.getBoundingClientRect();
+    const px = (e.clientX - r.left) / r.width - 0.5;
+    const py = (e.clientY - r.top) / r.height - 0.5;
+    setTilt({ rx: -py * 8, ry: px * 10 });
   };
 
   return (
     <button
       type="button"
       onClick={handleClick}
+      onMouseEnter={() => setHovered(true)}
+      onMouseMove={handleMove}
+      onMouseLeave={() => { setHovered(false); setTilt({ rx: 0, ry: 0 }); }}
       aria-label="My ID Card"
       title="My ID Card"
       className="relative hidden sm:flex flex-col items-center self-start shrink-0 cursor-pointer"
+      style={{ perspective: "500px" }}
     >
-      <span className={swinging ? "anim-id-drop flex flex-col items-center" : "anim-id-sway flex flex-col items-center"}>
+      <span className={`${swinging ? "anim-id-drop" : hovered && !reduceMotion ? "anim-id-sway-fast" : "anim-id-sway"} flex flex-col items-center will-change-transform`}>
         {/* lanyard strap */}
-        <span className="w-[3px] h-3 rounded-b bg-gradient-to-b from-slate-400 to-slate-500" />
+        <span className="w-1 h-3.5 rounded-b bg-gradient-to-b from-slate-400 to-slate-500" />
         {/* clip */}
-        <span className="w-2 h-2 -mt-0.5 rounded-full bg-slate-400 ring-1 ring-white/50" />
+        <span className="w-2.5 h-2.5 -mt-0.5 rounded-full bg-slate-400 ring-1 ring-white/50" />
         {/* mini card — Dark Navy Blue scheme, same as the real ID card */}
         <span
-          className="mt-0.5 w-[70px] rounded-[10px] px-1.5 py-1.5 text-white shadow-lg"
-          style={{ background: "linear-gradient(160deg,#123a75,#0a1e45)" }}
+          className={`mt-0.5 w-[108px] rounded-xl px-2 py-2 text-white ${hovered && !reduceMotion ? "shadow-[0_12px_30px_rgba(59,130,246,.5)] ring-1 ring-[#60a5fa]" : "shadow-lg"}`}
+          style={{
+            background: "linear-gradient(160deg,#123a75,#0a1e45)",
+            transform: `perspective(500px) rotateX(${tilt.rx}deg) rotateY(${tilt.ry}deg) scale(${hovered && !reduceMotion ? 1.08 : 1}) translateY(${hovered && !reduceMotion ? -2 : 0}px)`,
+            transition: "transform .15s ease-out, box-shadow .15s ease-out",
+          }}
         >
-          <span className="flex items-center gap-1">
-            <span className="w-5 h-5 rounded-md bg-[#dbeafe] text-[#1d4ed8] flex items-center justify-center text-[10px] font-extrabold shrink-0">
+          <span className="flex items-center gap-1.5">
+            <span className="w-7 h-7 rounded-lg bg-[#dbeafe] text-[#1d4ed8] flex items-center justify-center text-[13px] font-extrabold shrink-0">
               {currentUser.name.charAt(0)}
             </span>
             <span className="min-w-0">
-              <span className="block text-[9px] font-bold leading-tight truncate">{currentUser.name.split(" ")[0]}</span>
-              <span className="block text-[7px] font-semibold tracking-[.14em] text-[#bfdbfe]">STAFF ID</span>
+              <span className="block text-[12px] font-bold leading-tight truncate">{currentUser.name.split(" ")[0]}</span>
+              <span className="block text-[9px] font-mono font-semibold tracking-wide text-[#bfdbfe]">{staffId}</span>
             </span>
           </span>
         </span>
