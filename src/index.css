@@ -672,6 +672,16 @@ html.light input[type="date"] {
   100% { transform: rotate(0deg) translateY(0); }
 }
 .anim-id-drop { animation: id-drop .95s ease-in-out; transform-origin: top center; }
+/* minimize swing — the card swings up toward the bar, then the section
+   closes (toggles back home). Same feel as the open swing, opposite way. */
+@keyframes id-lift {
+  0% { transform: rotate(0deg) translateY(0); }
+  25% { transform: rotate(10deg) translateY(-7px); }
+  50% { transform: rotate(-7deg) translateY(-4px); }
+  75% { transform: rotate(3deg) translateY(-2px); }
+  100% { transform: rotate(0deg) translateY(0); }
+}
+.anim-id-lift { animation: id-lift .65s ease-in-out; transform-origin: top center; }
 
 /* respect users who prefer less motion */
 @media (prefers-reduced-motion: reduce) {
@@ -679,7 +689,7 @@ html.light input[type="date"] {
   .anim-rec-dot, .anim-aperture-ring, .anim-aperture-open, .anim-glow-pulse,
   .anim-drift-a, .anim-drift-b, .anim-mascot-bob, .anim-mascot-jump,
   .anim-mascot-blink, .anim-mascot-wiggle, .anim-ticker,
-  .anim-sweep-beam, .anim-id-sway, .anim-id-sway-fast, .anim-id-drop, .anim-idc-sway, .toast-bar, .filmstrip, .confetti-piece,
+  .anim-sweep-beam, .anim-id-sway, .anim-id-sway-fast, .anim-id-drop, .anim-id-lift, .anim-idc-sway, .toast-bar, .filmstrip, .confetti-piece,
   .job-fade-swap, .job-bar-fill, .job-orb, .job-dash, .job-wheel,
   .job-float-shape, .job-clip, .job-wave-bar, .job-playhead, .job-caret,
   .job-heart, .job-followers-chip, .job-stair, .job-xp-chip, .job-star,

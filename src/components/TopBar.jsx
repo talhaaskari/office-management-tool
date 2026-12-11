@@ -206,14 +206,17 @@ function ProfileMenu({ open, onClose, onReport }) {
    picture — same design as the card in the "Make Your Card" section
    (Dark Navy Blue scheme, strip, logo, photo/initials, name + role
    pill), just scaled down to hang from the top bar. It sways gently
-   like it's hanging, and on click it swings down and then opens the
-   ID Card section. Shown only when the admin has turned the ID Card
-   on (branding.idCardTabVisible). The member's photo isn't stored
+   like it's hanging. Click TOGGLES the ID Card section: when the
+   section is closed the card swings down and it opens; when the
+   section is already open the card swings up and it minimizes back
+   home. Shown only when the admin has turned the ID Card on
+   (branding.idCardTabVisible). The member's photo isn't stored
    on the profile, so the card shows the initials avatar until they
    upload a photo in the section — same as the section card. */
-function HangingIdBadge({ onOpen }) {
+function HangingIdBadge({ isOpen, onToggle }) {
   const { currentUser } = useApp();
-  const [swinging, setSwinging] = useState(false);
+  const [animating, setAnimating] = useState(false);
+  const [animKind, setAnimKind] = useState(null); // "drop" (open) | "lift" (minimize)
   const [hovered, setHovered] = useState(false);
   const [tilt, setTilt] = useState({ rx: 0, ry: 0 });
   const reduceMotion = typeof window !== "undefined"
@@ -228,10 +231,12 @@ function HangingIdBadge({ onOpen }) {
   const roleLabel = cardRole?.label || (currentUser?.title || "").trim() || "—";
 
   const handleClick = () => {
-    if (swinging) return;
-    setSwinging(true);
-    // let the swing play out, then open the ID Card section
-    setTimeout(() => { onOpen(); setSwinging(false); }, 950);
+    if (animating) return;
+    // open: swing down (.95s) — minimize: swing up (.65s), then toggle
+    const kind = isOpen ? "lift" : "drop";
+    setAnimKind(kind);
+    setAnimating(true);
+    setTimeout(() => { onToggle(); setAnimating(false); setAnimKind(null); }, kind === "lift" ? 650 : 950);
   };
 
   // tilt the card toward the cursor — instant, no delay (off for reduced motion)
@@ -253,11 +258,12 @@ function HangingIdBadge({ onOpen }) {
       onMouseMove={handleMove}
       onMouseLeave={() => { setHovered(false); setTilt({ rx: 0, ry: 0 }); }}
       aria-label="My ID Card"
-      title="My ID Card"
+      aria-pressed={isOpen}
+      title={isOpen ? "My ID Card — click to minimize" : "My ID Card — click to open"}
       className="relative hidden sm:flex flex-col items-center self-start shrink-0 cursor-pointer"
       style={{ perspective: "500px" }}
     >
-      <span className={`${swinging ? "anim-id-drop" : hovering ? "anim-id-sway-fast" : "anim-id-sway"} flex flex-col items-center will-change-transform`}>
+      <span className={`${animating ? (animKind === "lift" ? "anim-id-lift" : "anim-id-drop") : hovering ? "anim-id-sway-fast" : "anim-id-sway"} flex flex-col items-center will-change-transform`}>
         {/* lanyard strap */}
         <span className="w-1 h-3.5 rounded-b bg-gradient-to-b from-slate-400 to-slate-500" />
         {/* clip */}
@@ -268,7 +274,7 @@ function HangingIdBadge({ onOpen }) {
           style={{
             transform: `perspective(500px) rotateX(${tilt.rx}deg) rotateY(${tilt.ry}deg) scale(${hovering ? 1.08 : 1}) translateY(${hovering ? -2 : 0}px)`,
             transition: "transform .15s ease-out, filter .15s ease-out",
-            filter: hovering ? "drop-shadow(0 14px 22px rgba(59,130,246,.55))" : undefined,
+            filter: hovering ? "drop-shadow(0 14px 22px rgba(59,130,246,.55))" : isOpen ? "drop-shadow(0 8px 16px rgba(59,130,246,.45))" : undefined,
           }}
         >
           <IdCardScene className="idc-scene-topbar">
@@ -310,7 +316,7 @@ function OnAirBadge({ dark }) {
   );
 }
 
-export default function TopBar({ onGoTasks, onOpenIdCard }) {
+export default function TopBar({ onGoTasks, isIdCardOpen, onToggleIdCard }) {
   // Theme is global and admin-only now — members have no color/mode
   // controls here. `branding.eventName` is the admin's optional label
   // for the current theme (e.g. an event name).
@@ -360,7 +366,7 @@ export default function TopBar({ onGoTasks, onOpenIdCard }) {
         </button>
 
         {/* hanging ID badge — only when the admin has shown the ID Card */}
-        {branding.idCardTabVisible && <HangingIdBadge onOpen={onOpenIdCard} />}
+        {branding.idCardTabVisible && <HangingIdBadge isOpen={isIdCardOpen} onToggle={onToggleIdCard} />}
 
         {/* profile */}
         <div className="relative">

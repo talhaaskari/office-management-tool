@@ -65,7 +65,7 @@ function Dashboard() {
   return (
     <div className="min-h-full flex flex-col">
       <Background />
-      <TopBar onGoTasks={() => setView("tasks")} onOpenIdCard={() => setView("idcard")} />
+      <TopBar onGoTasks={() => setView("tasks")} isIdCardOpen={view === "idcard"} onToggleIdCard={() => setView((v) => (v === "idcard" ? "home" : "idcard"))} />
       <div className="flex flex-1 w-full max-w-[1400px] mx-auto px-4 sm:px-6 py-6 gap-6">
         <Sidebar view={view} setView={setView} mobileOpen={mobileOpen} setMobileOpen={setMobileOpen} />
         <main className="flex-1 min-w-0 scene-stage">
