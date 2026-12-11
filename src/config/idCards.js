@@ -1,10 +1,9 @@
 /**
  * ID CARD CONFIG — "Make Your Card" (staff ID cards).
  *
- * Design copied from the video sample ("Meet the people" hanging
- * cards): white front, soft pastel photo backdrop, micro-labels,
- * pastel iridescent back with QR bottom-right, 54x86 mm card,
- * 2-page PDF. QR opens the portal's public verify page.
+ * Design + flow copied from the "Peace Staff — ID Cards Preview"
+ * artifact: dark navy blue gradient, blue strip, MEDIA band,
+ * QR verify payload, 54x86 mm card, 2-page PDF.
  *
  * Roles: only Developer is live by default. The admin can enable more
  * roles from Branding & Theme ("ID Cards — live roles"); the list is
@@ -51,31 +50,6 @@ export function formatStaffId(n) {
   const num = Number(n);
   if (!Number.isFinite(num)) return "—";
   return `PS-${String(Math.trunc(num)).padStart(3, "0")}`;
-}
-
-/** Number form for the sample's "#01" micro-label, e.g. "PS-1000" -> "1000". */
-export function staffNumber(staffId) {
-  const digits = String(staffId || "").replace(/\D/g, "");
-  return digits || "—";
-}
-
-/**
- * Soft pastel backdrops for the front photo area (sample: pink, yellow,
- * lavender, mint, peach). Picked deterministically from the staff
- * number so each member keeps the same backdrop everywhere.
- */
-export const PASTEL_BACKDROPS = [
-  { from: "#fbcfe8", to: "#f9a8d4" }, // pink
-  { from: "#fde68a", to: "#fcd34d" }, // yellow
-  { from: "#ddd6fe", to: "#c4b5fd" }, // lavender
-  { from: "#a7f3d0", to: "#6ee7b7" }, // mint
-  { from: "#fed7aa", to: "#fdba74" }, // peach
-];
-
-export function pastelFor(staffId) {
-  const digits = String(staffId || "").replace(/\D/g, "");
-  const n = digits ? parseInt(digits, 10) : 0;
-  return PASTEL_BACKDROPS[((n % PASTEL_BACKDROPS.length) + PASTEL_BACKDROPS.length) % PASTEL_BACKDROPS.length];
 }
 
 /** Back-card terms, verbatim from the preview (4th line is dynamic). */
