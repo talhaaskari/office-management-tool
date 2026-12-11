@@ -198,6 +198,57 @@ function ProfileMenu({ open, onClose, onReport }) {
   );
 }
 
+/* ------------------------- hanging ID badge ------------------------- */
+/* Mini ID card hanging from a lanyard next to the profile picture.
+   It sways gently like it's hanging, and on click it swings down and
+   then opens the ID Card section. Shown only when the admin has turned
+   the ID Card on (branding.idCardTabVisible). */
+function HangingIdBadge({ onOpen }) {
+  const { currentUser } = useApp();
+  const [swinging, setSwinging] = useState(false);
+
+  if (!currentUser) return null;
+
+  const handleClick = () => {
+    if (swinging) return;
+    setSwinging(true);
+    // let the swing play out, then open the ID Card section
+    setTimeout(() => { onOpen(); setSwinging(false); }, 850);
+  };
+
+  return (
+    <button
+      type="button"
+      onClick={handleClick}
+      aria-label="My ID Card"
+      title="My ID Card"
+      className="relative hidden sm:flex flex-col items-center self-start shrink-0 cursor-pointer"
+    >
+      <span className={swinging ? "anim-id-drop flex flex-col items-center" : "anim-id-sway flex flex-col items-center"}>
+        {/* lanyard strap */}
+        <span className="w-[3px] h-3 rounded-b bg-gradient-to-b from-slate-400 to-slate-500" />
+        {/* clip */}
+        <span className="w-2 h-2 -mt-0.5 rounded-full bg-slate-400 ring-1 ring-white/50" />
+        {/* mini card — Dark Navy Blue scheme, same as the real ID card */}
+        <span
+          className="mt-0.5 w-[70px] rounded-[10px] px-1.5 py-1.5 text-white shadow-lg"
+          style={{ background: "linear-gradient(160deg,#123a75,#0a1e45)" }}
+        >
+          <span className="flex items-center gap-1">
+            <span className="w-5 h-5 rounded-md bg-[#dbeafe] text-[#1d4ed8] flex items-center justify-center text-[10px] font-extrabold shrink-0">
+              {currentUser.name.charAt(0)}
+            </span>
+            <span className="min-w-0">
+              <span className="block text-[9px] font-bold leading-tight truncate">{currentUser.name.split(" ")[0]}</span>
+              <span className="block text-[7px] font-semibold tracking-[.14em] text-[#bfdbfe]">STAFF ID</span>
+            </span>
+          </span>
+        </span>
+      </span>
+    </button>
+  );
+}
+
 /* ------------------------- top bar ------------------------- */
 /* ON AIR badge — live studio timecode with frames (24fps) and a pulsing REC dot */
 function OnAirBadge({ dark }) {
@@ -222,7 +273,7 @@ function OnAirBadge({ dark }) {
   );
 }
 
-export default function TopBar({ onGoTasks }) {
+export default function TopBar({ onGoTasks, onOpenIdCard }) {
   // Theme is global and admin-only now — members have no color/mode
   // controls here. `branding.eventName` is the admin's optional label
   // for the current theme (e.g. an event name).
@@ -270,6 +321,9 @@ export default function TopBar({ onGoTasks }) {
             </span>
           )}
         </button>
+
+        {/* hanging ID badge — only when the admin has shown the ID Card */}
+        {branding.idCardTabVisible && <HangingIdBadge onOpen={onOpenIdCard} />}
 
         {/* profile */}
         <div className="relative">

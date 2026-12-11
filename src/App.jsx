@@ -48,8 +48,9 @@ function Dashboard() {
       case "schedule": return <Schedule />;
       case "suggestions": return <SuggestionBox />;
       case "report": return <DailyReport />;
-      // The ID Card tab is hidden until the admin turns it on — if the
-      // view is somehow active while hidden, fall back to home instead.
+      // The ID Card is reached from the hanging badge in the top bar,
+      // shown only when the admin turns it on — if the view is somehow
+      // active while hidden, fall back to home instead.
       case "idcard": return branding.idCardTabVisible ? <IdCardMaker /> : <StudioHome setView={setView} />;
       default:
         if (view.startsWith("admin-")) {
@@ -64,7 +65,7 @@ function Dashboard() {
   return (
     <div className="min-h-full flex flex-col">
       <Background />
-      <TopBar onGoTasks={() => setView("tasks")} />
+      <TopBar onGoTasks={() => setView("tasks")} onOpenIdCard={() => setView("idcard")} />
       <div className="flex flex-1 w-full max-w-[1400px] mx-auto px-4 sm:px-6 py-6 gap-6">
         <Sidebar view={view} setView={setView} mobileOpen={mobileOpen} setMobileOpen={setMobileOpen} />
         <main className="flex-1 min-w-0 scene-stage">

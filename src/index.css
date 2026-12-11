@@ -650,13 +650,29 @@ html.light input[type="date"] {
 }
 .job-search-pill { animation: job-search-slide 5s ease-in-out infinite; }
 
+/* hanging ID badge in the top bar — gentle sway, like it's on a lanyard */
+@keyframes id-sway {
+  0%, 100% { transform: rotate(-2.5deg); }
+  50% { transform: rotate(2.5deg); }
+}
+.anim-id-sway { animation: id-sway 3.4s ease-in-out infinite; transform-origin: top center; }
+/* click swing — the badge swings down, then the ID Card section opens */
+@keyframes id-drop {
+  0% { transform: rotate(0deg) translateY(0); }
+  25% { transform: rotate(-9deg) translateY(4px); }
+  55% { transform: rotate(7deg) translateY(2px); }
+  80% { transform: rotate(-3deg) translateY(1px); }
+  100% { transform: rotate(0deg) translateY(0); }
+}
+.anim-id-drop { animation: id-drop .85s ease-in-out; transform-origin: top center; }
+
 /* respect users who prefer less motion */
 @media (prefers-reduced-motion: reduce) {
   .anim-rise, .anim-scene, .anim-pop, .anim-lower-third, .anim-reel,
   .anim-rec-dot, .anim-aperture-ring, .anim-aperture-open, .anim-glow-pulse,
   .anim-drift-a, .anim-drift-b, .anim-mascot-bob, .anim-mascot-jump,
   .anim-mascot-blink, .anim-mascot-wiggle, .anim-ticker,
-  .anim-sweep-beam, .toast-bar, .filmstrip, .confetti-piece,
+  .anim-sweep-beam, .anim-id-sway, .anim-id-drop, .toast-bar, .filmstrip, .confetti-piece,
   .job-fade-swap, .job-bar-fill, .job-orb, .job-dash, .job-wheel,
   .job-float-shape, .job-clip, .job-wave-bar, .job-playhead, .job-caret,
   .job-heart, .job-followers-chip, .job-stair, .job-xp-chip, .job-star,

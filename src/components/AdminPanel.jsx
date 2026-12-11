@@ -841,11 +841,11 @@ function BrandingAdmin() {
         </p>
       </div>
 
-      {/* ID Card tab visibility */}
+      {/* ID Card badge visibility */}
       <div className="glass rounded-3xl p-6 mb-4">
-        <h3 className={`font-bold mb-1 ${dark ? "text-white" : "text-slate-900"}`}>ID Card tab</h3>
+        <h3 className={`font-bold mb-1 ${dark ? "text-white" : "text-slate-900"}`}>ID Card badge</h3>
         <p className={`text-xs mb-4 ${dark ? "text-slate-400" : "text-slate-500"}`}>
-          The “My ID Card” tab is hidden from everyone — staff and admin alike — until you show it here. Click again to hide it. Only an admin can change this.
+          The hanging ID badge is hidden from everyone — staff and admin alike — until you show it here. It appears next to the profile picture in the top bar; clicking it swings it open into the ID Card section. Click again to hide it. Only an admin can change this.
         </p>
         {tabError && (
           <div className="mb-4 text-sm font-medium px-4 py-3 rounded-2xl bg-rose-500/10 text-rose-500 border border-rose-500/20">{tabError}</div>
@@ -872,12 +872,12 @@ function BrandingAdmin() {
               : dark ? "border-white/10 text-slate-300 hover:bg-white/5" : "border-slate-200 text-slate-600 hover:bg-slate-50"
           }`}
         >
-          {tabVisible ? "Hide ID Card Tab" : "Show ID Card Tab"}
+          {tabVisible ? "Hide ID Card Badge" : "Show ID Card Badge"}
         </button>
         <p className={`text-[11px] mt-3 ${dark ? "text-slate-500" : "text-slate-400"}`}>
           {tabVisible
-            ? "The ID Card tab is currently visible to everyone."
-            : "The ID Card tab is currently hidden from everyone."}
+            ? "The ID Card badge is currently visible to everyone."
+            : "The ID Card badge is currently hidden from everyone."}
         </p>
       </div>
     </Section>

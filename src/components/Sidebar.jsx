@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import {
   ClipboardList, CalendarDays, MessageSquareHeart, ShieldCheck,
   Users, Megaphone, Inbox, FileBarChart, FileText, Palette, UserCheck, Clapperboard,
-  MonitorPlay, Palmtree, Trophy, CreditCard,
+  MonitorPlay, Palmtree, Trophy,
 } from "lucide-react";
 import { useApp } from "../store/AppContext.jsx";
 import { isOverdue } from "../lib/dates.js";
@@ -16,7 +16,7 @@ import { NAV_LABELS } from "../config/brand.js";
  * Administration items appear only for permissions the signed-in member has.
  */
 export default function Sidebar({ view, setView, mobileOpen, setMobileOpen }) {
-  const { currentUser, tasks, suggestions, pendingApprovals, leaveRequests, xpEvents, theme, can, branding } = useApp();
+  const { currentUser, tasks, suggestions, pendingApprovals, leaveRequests, xpEvents, theme, can } = useApp();
   const dark = theme.mode === "dark";
 
   const myOpenTasks = tasks.filter((t) => t.assigneeId === currentUser?.id && t.status !== "done").length;
@@ -36,10 +36,6 @@ export default function Sidebar({ view, setView, mobileOpen, setMobileOpen }) {
     { id: "leaderboard", label: "Leaderboard", icon: <Trophy size={18} /> },
     { id: "suggestions", label: "Suggestion Box", icon: <MessageSquareHeart size={18} /> },
     { id: "report", label: "Daily Report", icon: <FileText size={18} /> },
-    // "My ID Card" is hidden from everyone until the admin turns it on
-    // (Branding & Theme → "Show ID Card Tab"). The view code stays in
-    // place — only the navigation entry is gated here.
-    ...(branding.idCardTabVisible ? [{ id: "idcard", label: "My ID Card", icon: <CreditCard size={18} /> }] : []),
   ];
   const adminItems = [
     { id: "admin-tasks", label: "Manage Tasks", icon: <ClipboardList size={18} />, perm: "manageTasks" },
